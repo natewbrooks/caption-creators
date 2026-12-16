@@ -2,13 +2,12 @@
 import { useEffect, useState } from 'react';
 import './globals.css';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
-import { UserAuthProvider } from '@/app/contexts/UserAuthContext';
 import { SocketProvider } from '@/app/contexts/SocketContext';
 
 // export const metadata = {
 // 	title: 'Caption Creators',
 // 	description:
-// 		'A hilarious online party game where players caption short videos sourced from random keywords or AI prompts.',
+// 		'A hilarious online party game where players caption short videos sourced from keywords.',
 // };
 
 export default function RootLayout({ children }) {
@@ -46,21 +45,11 @@ export default function RootLayout({ children }) {
 					<title>Caption Creators</title>
 					<meta
 						name='description'
-						content='A hilarious online party game where players caption short videos sourced from random keywords or AI prompts.'
+						content='A hilarious online party game where players caption short videos sourced from keywords.'
 					/>
 					<meta
 						name='keywords'
 						content='caption, party game, online game, funny, multiplayer, videos, prompts'
-					/>
-					<link
-						rel='icon'
-						href='/favicon/favicon.svg'
-						type='image/svg+xml'
-					/>
-					<link
-						rel='alternate icon'
-						href='/favicon/favicon.png'
-						type='image/png'
 					/>
 					<meta
 						property='og:title'
@@ -68,7 +57,7 @@ export default function RootLayout({ children }) {
 					/>
 					<meta
 						property='og:description'
-						content='A hilarious online party game where players caption short videos sourced from random keywords or AI prompts.'
+						content='A hilarious online party game where players caption short videos sourced from keywords.'
 					/>
 					<meta
 						property='og:type'
@@ -88,7 +77,7 @@ export default function RootLayout({ children }) {
 					/>
 					<meta
 						name='twitter:description'
-						content='A hilarious online party game where players caption short videos sourced from random keywords or AI prompts.'
+						content='A hilarious online party game where players caption short videos sourced from keywords.'
 					/>
 					<meta
 						name='twitter:image'
@@ -100,9 +89,7 @@ export default function RootLayout({ children }) {
 						<div className={`${isPageLoaded ? 'background' : ''}`}></div>
 						<div className={`${isPageLoaded ? 'backgroundOffset' : ''}`}></div>
 					</div>
-					<SocketProvider>
-						<UserAuthProvider>{children}</UserAuthProvider>
-					</SocketProvider>
+					<SocketProvider>{children}</SocketProvider>
 				</body>
 			</HelmetProvider>
 		</html>

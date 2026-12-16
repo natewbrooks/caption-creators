@@ -25,7 +25,6 @@ export default function GamePage() {
 				{
 					id: socket.id,
 					name: playerName,
-					email: email,
 					isHost: true,
 					userToken: uuidv4(),	
 					avatar: '/avatars/x.png',  				
@@ -209,6 +208,7 @@ export default function GamePage() {
 					setRoundIndex(data.roundIndex);
 					setRoundMultiplier(data.multiplier);
 					setVote(new Map());
+					setSeenVideos(new Set());
 					break;
 				case 'phase_countdown':
 					console.log(data.key + ', ' + data.time);
@@ -302,10 +302,8 @@ export default function GamePage() {
 		<div className={`w-full h-full flex flex-col items-center`}>
 			<div className={`w-full hidden md:block`}>
 				<TopBar
-					userOnClickEnabled={false}
 					backButtonGoHome={true}
 					backButtonText={'EXIT GAME'}
-					showProfileIfNotLoggedIn={false}
 				/>
 			</div>
 

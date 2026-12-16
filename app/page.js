@@ -1,9 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FaArrowRight, FaTrophy } from 'react-icons/fa6';
-import UserDisplay from './components/game/modules/UserDisplay';
-import { useAuth } from '@/app/contexts/UserAuthContext';
+import { FaArrowRight } from 'react-icons/fa6';
 import { useSocket } from '@/app/contexts/SocketContext';
 import AutoSizer from 'react-virtualized-auto-sizer';
 
@@ -12,7 +10,6 @@ export default function Home() {
 	const [error, setError] = useState('');
 	const router = useRouter();
 	const { socket, userToken } = useSocket();
-	const { currentUser } = useAuth();
 
 	useEffect(() => {
 		if (!socket) return;
@@ -35,8 +32,7 @@ export default function Home() {
 		// Create the lobby, store the hosts userToken
 		socket.emit('create_lobby', {
 			hostUserToken: userToken,
-			playerName: currentUser ? currentUser.displayName : 'Host',
-			email: currentUser ? currentUser.email : null,
+			playerName: 'Host',
 		});
 	};
 
@@ -45,9 +41,8 @@ export default function Home() {
 		if (lobbyId) {
 			socket.emit('join_lobby', {
 				lobbyId,
-				playerName: currentUser ? currentUser.displayName : 'Anonymous',
+				playerName: 'Anonymous',
 				userToken: userToken,
-				email: currentUser ? currentUser.email : null,
 			});
 
 			socket.on('lobby_joined', () => {
@@ -57,26 +52,6 @@ export default function Home() {
 	};
 	return (
 		<main className='w-full h-fit flex flex-col space-y-4 md:space-y-2'>
-			<div className='flex flex-col justify-center items-center sm:flex-row  w-full sm:justify-between md:mb-4'>
-				<div
-					onClick={() => {
-						router.push('/leaderboard');
-					}}
-					className={`flex space-x-2 items-center cursor-pointer sm:hover:opacity-50 sm:active:scale-95`}>
-					<div className={`bg-dark p-1 rounded-full -translate-y-[0.15rem]`}>
-						<FaTrophy className={`text-yellow-500 w-[16px] h-[16px] lg:h-[18px] lg:w-[18px]`} />
-					</div>
-					<h1
-						data-text='LEADERBOARD'
-						className={`font-manga  text-xl lg:text-2xl`}>
-						LEADERBOARD
-					</h1>
-				</div>
-				<UserDisplay
-					onClickEnabled={true}
-					showLoginOption={true}
-				/>
-			</div>
 			<div className='relative h-fit flex flex-col items-center justify-start  leading-none  pb-2'>
 				<div className={`flex items-center justify-center text-center`}>
 					<h1

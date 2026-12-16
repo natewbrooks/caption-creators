@@ -95,7 +95,6 @@ class Game {
 			round: this.currentRoundIndex + 1,
 			message: 'ROUND ' + (this.currentRoundIndex + 1) + ' ENDED',
 		});
-		console.log('ROUND ' + (this.currentRoundIndex + 1) + ' ENDED');
 
 		if (this.currentRoundIndex + 1 < this.rounds.length) {
 			this.rounds[this.currentRoundIndex] = null;
@@ -109,8 +108,6 @@ class Game {
 	}
 
 	end() {
-		console.log('GAME ENDED FOR LOBBY ' + this.gameData.lobbyId);
-		console.log('FINAL GAME DATA ' + JSON.stringify(this.gameData));
 		this.calculateFinalScores();
 		this.stopGameTimer();
 		this.notifyPlayers('game_end', {
