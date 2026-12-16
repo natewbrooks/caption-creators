@@ -13,13 +13,15 @@ const PromptComponent = ({
 	lobbyId,
 	gamePhaseTimer,
 	setTimeLeftAtSubmit,
+	usersFinished,
 }) => {
 	const [keyword, setKeyword] = useState('');
 	const [showConfirmKeyword, setShowConfirmKeyword] = useState(false);
-	const [submitted, setSubmitted] = useState(false);
 	const [isFetchingVideo, setIsFetchingVideo] = useState(false);
 
 	const { socket, userToken } = useSocket();
+	const [justSubmitted, setSubmitted] = useState(false);
+	const submitted = justSubmitted || usersFinished.includes(userToken); // Also after a reload
 
 	const generateRandomKeyword = () => setKeyword(getRandomPrompt());
 

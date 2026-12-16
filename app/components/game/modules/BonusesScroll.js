@@ -11,6 +11,11 @@ const BonusesScroll = ({ playerScoreData, index }) => {
 		winner: 'WINNER BONUS',
 		pityParty: 'PITY PARTY BONUS',
 		selfless: 'SELFLESS BONUS',
+		superfan: 'SUPERFAN BONUS',
+		generous: 'GENEROUS BONUS',
+		quickDraw: 'QUICK DRAW BONUS',
+		matchmaker: 'MATCHMAKER BONUS',
+		comeback: 'COMEBACK BONUS',
 	};
 
 	return (

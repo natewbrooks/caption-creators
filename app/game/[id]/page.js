@@ -5,7 +5,7 @@ import TopBar from '@/app/components/game/modules/TopBar';
 import CaptionComponent from '../../components/game/content/CaptionComponent';
 import PromptComponent from '@/app/components/game/content/PromptComponent';
 import BackButton from '@/app/components/game/modules/BackButton';
-import { FaClock, FaHourglassStart } from 'react-icons/fa6';
+import { FaClock, FaEye, FaHourglassStart } from 'react-icons/fa6';
 import { BiSolidTrafficCone } from 'react-icons/bi';
 import VotingComponent from '@/app/components/game/content/VoteComponent';
 import PlayersScrollbar from '@/app/components/game/modules/PlayersScrollbar';
@@ -17,6 +17,17 @@ import GameResultsComponent from '@/app/components/game/transition/GameResultsCo
 import PreviewComponent from '@/app/components/game/content/PreviewComponent';
 import ActionAlertModal from '@/app/components/game/modules/ActionAlertModal';
 
+/** Shows how many people are watching, or that you are one of them. */
+const SpectatorLabel = ({ isSpectator, count }) =>
+	count > 0 && (
+		<div
+			title={`${count} watching`}
+			className='flex items-center space-x-1 px-2 rounded-full bg-dark font-manga text-lg text-green-300 text-nowrap'>
+			<FaEye size={14} />
+			<span>{isSpectator ? 'SPECTATING' : count}</span>
+		</div>
+	);
+
 export default function GamePage() {
 	const { id: lobbyId } = useParams(); // Current Lobby ID!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 	const [players, setPlayers] = useState([]); // Players in the game
@@ -25,7 +36,6 @@ export default function GamePage() {
 				{
 					id: socket.id,
 					name: playerName,
-					isHost: true,
 					userToken: uuidv4(),	
 					avatar: '/avatars/x.png',  				
 				},
@@ -37,7 +47,10 @@ export default function GamePage() {
 	const router = useRouter();
 	const { socket, userToken } = useSocket(); // Clients websocket and userToken
 
-	const [disconnectingUsers, setDisconnectingUsers] = useState({}); // Players who disconnected or swapped tabs within the last 10 seconds
+	const [spectators, setSpectators] = useState([]); // People who joined during the game
+	const [settings, setSettings] = useState({});
+	const isSpectator = spectators.some((spectator) => spectator.userToken === userToken);
+	const spectatorCount = spectators.filter((spectator) => !spectator.away).length;
 
 	const [gameData, setGameData] = useState({}); // Keeps track of the entire game data
 	const [roundData, setRoundData] = useState([]); // Keeps track of current round data
@@ -64,115 +77,41 @@ export default function GamePage() {
 	const [seenVideos, setSeenVideos] = useState(new Set()); // Keeps track of the UNIQUE video URLS that have been seen by the client in preview phase
 	const [vote, setVote] = useState(new Map()); // Keeps track of the client's vote hashmap
 
-	// const handleCaptionSubmit = (caption) => {
-	//
-	// 	socket.emit('game_action', {
-	// 		lobbyId,
-	// 		actionType: 'submit_caption',
-	// 		data: {
-	// 			userToken: userToken,
-	// 			videoId: 'fakeVideoIDForNow',
-	// 			caption: caption,
-	// 		},
-	// 	});
-	// };
-
-	// useEffect(() => {
-	// 	if (socket) {
-	// 		window.addEventListener('beforeunload', handleUnload);
-	// 		// Check if the document is already loaded
-	// 		if (document.readyState === 'complete') {
-	// 			handleReload(); // If the document is already loaded, call handleReload immediately
-	// 		} else {
-	// 			window.addEventListener('load', handleReload);
-	// 		}
-
-	// 		let intervalIds = {}; // To store interval IDs for clearing them later
-
-	// 		socket.on('disconnectTimerStarted', ({ userToken, duration }) => {
-	// 			clearInterval(intervalIds[userToken]); // Clear existing interval if any
-
-	// 			// Immediately set the initial duration
-	// 			setDisconnectingUsers((prev) => ({ ...prev, [userToken]: duration }));
-
-	// 			// Start a new countdown interval for this user
-	// 			intervalIds[userToken] = setInterval(() => {
-	// 				setDisconnectingUsers((prev) => {
-	// 					const currentTime = prev[userToken];
-	// 					if (currentTime <= 1) {
-	// 						clearInterval(intervalIds[userToken]);
-	// 						const { [userToken]: _, ...rest } = prev;
-	// 						return rest;
-	// 					}
-	// 					return { ...prev, [userToken]: currentTime - 1 }; // Decrement the timer
-	// 				});
-	// 			}, 1000);
-
-	// 			setTimeout(() => {
-	// 				clearInterval(intervalIds[userToken]);
-	// 			}, duration * 1000);
-	// 		});
-
-	// 		socket.on('disconnectTimerEnded', (userToken) => {
-	// 			clearInterval(intervalIds[userToken]);
-	// 			setDisconnectingUsers((prev) => {
-	// 				const { [userToken]: _, ...rest } = prev;
-	// 				return rest; // Remove the userToken from state
-	// 			});
-	// 		});
-
-	// 		// Cleanup function removes event listener when component unmounts
-	// 		return () => {
-	// 			window.removeEventListener('beforeunload', handleUnload);
-	// 			window.removeEventListener('load', handleReload);
-	// 			Object.values(intervalIds).forEach(clearInterval);
-	// 			socket.off('disconnectTimerStarted');
-	// 			socket.off('disconnectTimerEnded');
-	// 		};
-	// 	}
-	// }, [socket, userToken]);
-
-	// function handleUnload() {
-	//
-	// 	socket.emit('reload', userToken);
-	// }
-	// function handleReload() {
-	//
-	// 	socket.emit('restore_session', userToken);
-	// }
-
 	useEffect(() => {
-		// If haven't already been registered as game page loaded by server
-		if (!usersLoadedGamePage.includes(userToken)) {
-			console.log('GAME PAGE LOADED');
-			socket.emit('game_page_loaded', {
-				lobbyId: lobbyId,
-				userToken: userToken,
-			});
-		}
-	}, []);
-
-	useEffect(() => {
-		const fetchLobby = () => socket.emit('fetch_lobby_details', { lobbyId });
-		const loseSeat = () => setSeatLost(true);
-		const updatePlayers = ({ members, hostUserToken }) => {
-			setPlayers(members);
-			setHostUserToken(hostUserToken);
-			setSeatLost(!members.some((player) => player.userToken === userToken));
+		// Takes back this player's seat first, which also brings the page up to date with the game
+		const enterGame = () => {
+			socket.emit('restore_session', { lobbyId, userToken });
+			socket.emit('game_page_loaded', { lobbyId, userToken });
+			socket.emit('fetch_lobby_details', { lobbyId });
 		};
-		fetchLobby();
-		socket.on('connect', fetchLobby);
-		socket.on('lobby_details', updatePlayers);
+		const loseSeat = () => setSeatLost(true);
+		const hasSeat = ({ members, spectators }) =>
+			[...members, ...spectators].some((player) => player.userToken === userToken);
+		const updatePlayers = (lobby) => {
+			setPlayers(lobby.members);
+			setSpectators(lobby.spectators);
+			setSettings(lobby.settings);
+			setHostUserToken(lobby.hostUserToken);
+			setSeatLost(!hasSeat(lobby));
+		};
+		// The lobby page lets people without a seat join, for example from a shared game link
+		const openLobby = (lobby) => {
+			if (hasSeat(lobby)) updatePlayers(lobby);
+			else router.replace(`/lobby/${lobbyId}`);
+		};
+		if (socket.connected) enterGame();
+		socket.on('connect', enterGame);
+		socket.on('lobby_details', openLobby);
 		socket.on('update_lobby', updatePlayers);
 		socket.on('error_fetching_lobby_details', loseSeat);
 
 		return () => {
-			socket.off('connect', fetchLobby);
-			socket.off('lobby_details', updatePlayers);
+			socket.off('connect', enterGame);
+			socket.off('lobby_details', openLobby);
 			socket.off('update_lobby', updatePlayers);
 			socket.off('error_fetching_lobby_details', loseSeat);
 		};
-	}, [lobbyId, userToken, gameStarted]);
+	}, [lobbyId, userToken]);
 
 	useEffect(() => {
 		socket.on('navigate_to_lobby', ({ path }) => {
@@ -245,8 +184,8 @@ export default function GamePage() {
 		});
 
 		return () => {
+			socket.off('navigate_to_lobby');
 			socket.off('users_loaded_game_page');
-			socket.off('game_start_countdown');
 			socket.off('notify_players');
 		};
 	}, [socket, lobbyId]);
@@ -269,16 +208,20 @@ export default function GamePage() {
 
 	useEffect(() => {
 		// Triggered on phase update
-		if (players.length > 0 && userToken) {
-			// If the current phase is 'vote' or 'preview', set to the first player's userToken
-			if (currentPhase === 'vote' || currentPhase === 'preview') {
-				setCurrentUserDisplayed(players[0].userToken);
-			} else {
-				// Otherwise, set to the client's own userToken
-				setCurrentUserDisplayed(userToken);
-			}
+		const assignments = roundData?.videoAssignments ?? [];
+		const othersVideo = assignments.find((v) => v.userToken !== userToken && v.video);
+		if (currentPhase === 'preview') {
+			// Players already know their own video
+			const ownVideo = assignments.find((v) => v.userToken === userToken)?.video;
+			setSeenVideos(new Set(ownVideo ? [ownVideo] : []));
+			setCurrentUserDisplayed(othersVideo?.userToken ?? userToken);
+		} else if (currentPhase === 'vote') {
+			setCurrentUserDisplayed(assignments[0]?.userToken ?? userToken);
+		} else {
+			// Otherwise, set to the client's own userToken. Spectators follow the first player.
+			setCurrentUserDisplayed(isSpectator ? assignments[0]?.userToken : userToken);
 		}
-	}, [currentPhase, players, userToken]);
+	}, [currentPhase, userToken, isSpectator]);
 
 	useEffect(() => {
 		if (roundData) {
@@ -342,6 +285,10 @@ export default function GamePage() {
 							className='font-sunny text-2xl select-none'>
 							ROUND {roundIndex + 1}
 						</h1>
+						<SpectatorLabel
+							isSpectator={isSpectator}
+							count={spectatorCount}
+						/>
 					</div>
 					<div className='flex w-full justify-center xs:justify-end whitespace-nowrap text-nowrap items-center'>
 						<div className={`w-fit p-1 mr-1 rounded-full bg-dark -translate-y-[0.15rem]`}>
@@ -364,7 +311,13 @@ export default function GamePage() {
 					</div>
 				</div>
 				<div
-					className={`hidden md:flex flex-col w-fit xs:mb-4 lg:mb-8 justify-center items-center`}>
+					className={`relative hidden md:flex flex-col w-fit xs:mb-4 lg:mb-8 justify-center items-center`}>
+					<div className='absolute left-full ml-4'>
+						<SpectatorLabel
+							isSpectator={isSpectator}
+							count={spectatorCount}
+						/>
+					</div>
 					<div className='flex w-full justify-center items-center space-x-2'>
 						<h1
 							data-text={'~'}
@@ -421,7 +374,13 @@ export default function GamePage() {
 				<div className={`max-w-[600px] w-full h-full flex flex-col justify-between items-center`}>
 					{players && roundData && (
 						<>
-							{currentPhase === 'prompt' && (
+							{isSpectator && ['prompt', 'caption'].includes(currentPhase) && (
+								<div className='flex w-full h-full items-center justify-center bg-dark rounded-md border-2 border-darkAccent font-sunny text-3xl md:text-4xl text-green-300'>
+									PLAYERS ARE PICKING {currentPhase === 'prompt' ? 'KEYWORDS' : 'CAPTIONS'}...
+								</div>
+							)}
+
+							{currentPhase === 'prompt' && !isSpectator && (
 								<PromptComponent
 									lobbyId={lobbyId}
 									players={players}
@@ -430,11 +389,12 @@ export default function GamePage() {
 									phaseData={phaseData}
 									setGameData={setGameData}
 									gamePhaseTimer={gamePhaseTimer}
+									usersFinished={usersFinished}
 									setTimeLeftAtSubmit={setTimeLeftAtSubmit}
 								/>
 							)}
 
-							{currentPhase === 'caption' && (
+							{currentPhase === 'caption' && !isSpectator && (
 								<CaptionComponent
 									players={players}
 									roundIndex={roundIndex}
@@ -460,11 +420,10 @@ export default function GamePage() {
 									currentUserDisplayed={currentUserDisplayed}
 									currentVideoDisplayed={currentVideoDisplayed}
 									setCurrentUserDisplayed={setCurrentUserDisplayed}
-									setCurrentVideoDisplayed={setCurrentVideoDisplayed}
 									seenVideos={seenVideos}
 									setSeenVideos={setSeenVideos}
-									gamePhaseTimer={gamePhaseTimer}
 									usersFinished={usersFinished}
+									isSpectator={isSpectator}
 								/>
 							)}
 
@@ -486,6 +445,8 @@ export default function GamePage() {
 									vote={vote}
 									setVote={setVote}
 									usersFinished={usersFinished}
+									isSpectator={isSpectator}
+									canVote={!isSpectator || settings.spectatorVotes}
 								/>
 							)}
 
@@ -505,6 +466,7 @@ export default function GamePage() {
 
 							{currentPhase === 'transition' && (
 								<TransitionComponent
+									isSpectator={isSpectator}
 									players={players}
 									roundData={roundData}
 									phaseData={phaseData}
