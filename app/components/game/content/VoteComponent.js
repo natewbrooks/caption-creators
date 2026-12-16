@@ -144,33 +144,23 @@ const VotingComponent = ({
 					</div>
 				</div>
 
-				<div className={`w-full h-fit justify-center ${canVote ? 'flex' : 'hidden'}`}>
-					<div
-						className={`flex p-1 space-x-1 bg-dark border-darkAccent border-2 h-full w-full items-center justify-evenly`}>
-						<div
-							onClick={() => subtractVote()}
-							className={`text-3xl xl:text-4xl rounded-md bg-dark py-2 border-red-300 border-2 leading-none font-sunny text-white flex h-full w-full items-center justify-center md:hover:border-white active:scale-95 cursor-pointer`}>
+				{canVote && (
+					<div className='flex w-full p-2 gap-2 bg-dark rounded-b-md border-2 border-t-0 border-darkAccent'>
+						<GameButton
+							color='red'
+							onClick={subtractVote}>
 							-1 VOTE
-						</div>
-						<div
-							onClick={() => addVote()}
-							className={`text-3xl xl:text-4xl py-2 rounded-md bg-dark border-green-300 border-2 leading-none font-sunny  text-white flex h-full w-full items-center justify-center md:hover:border-white active:scale-95 cursor-pointer`}>
-							+1 VOTE
-						</div>
+						</GameButton>
+						<GameButton onClick={addVote}>+1 VOTE</GameButton>
+						{!isSpectator && (
+							<GameButton
+								color='yellow'
+								onClick={() => setDone(!done)}>
+								{done ? 'EDIT VOTES' : 'DONE VOTING'}
+							</GameButton>
+						)}
 					</div>
-				</div>
-				<div
-					className={`w-full p-2 bg-dark rounded-b-md border-2 border-t-0 border-darkAccent ${
-						isSpectator ? 'hidden' : ''
-					}`}>
-					<GameButton
-						color={done ? 'yellow' : 'green'}
-						onClick={() => setDone(!done)}>
-						{done
-							? `NOT DONE (${usersFinished.length}/${players.length})`
-							: 'DONE VOTING'}
-					</GameButton>
-				</div>
+				)}
 			</div>
 		</>
 	);

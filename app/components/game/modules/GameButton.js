@@ -1,5 +1,6 @@
 const OUTLINES = {
 	green: 'outline-green-300',
+	red: 'outline-red-300',
 	yellow: 'outline-yellow-300',
 };
 
