@@ -6,7 +6,6 @@ import { FaPencil, FaCheck, FaCopy } from 'react-icons/fa6';
 import { LuUnplug } from 'react-icons/lu';
 import TopBar from '@/app/components/game/modules/TopBar';
 import Image from 'next/image';
-import { useAuth } from '@/app/contexts/UserAuthContext';
 import LobbyInfoSelectModal from '@/app/components/lobby/LobbyInfoSelectModal';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import DropdownNotification from '@/app/components/game/modules/DropdownNotification';
@@ -139,20 +138,7 @@ export default function LobbyPage() {
 	const [showEntryPrompt, setShowEntryPrompt] = useState(true);
 	const [hasGameStarted, setHasGameStarted] = useState(false);
 	const [error, setError] = useState('');
-	const { currentUser } = useAuth();
 	const router = useRouter();
-
-	useEffect(() => {
-		const fetchGameModes = async () => {
-			try {
-				console.log(JSON.stringify(gameModes));
-				setSelectedMode(gameModes[0].name); // Set default selection to the name of the first mode
-			} catch (error) {
-				console.error('Failed to fetch game modes:', error);
-			}
-		};
-		fetchGameModes();
-	}, []);
 
 	useEffect(() => {
 		// Clear pre-existing intervals
@@ -370,10 +356,8 @@ export default function LobbyPage() {
 				bgColorClass={`bg-green-300`}
 			/>
 			<TopBar
-				userOnClickEnabled={false}
 				backButtonGoHome={true}
 				backButtonText={'EXIT LOBBY'}
-				showProfileIfNotLoggedIn={false}
 			/>
 			{hasGameStarted && (
 				<ActionAlertModal
@@ -496,17 +480,9 @@ export default function LobbyPage() {
 						<div className={`z-20`}>
 							{userToken === hostUserToken ? (
 								<div
-									onClick={() => {
-										if (players.length >= 2) {
-											handleGameStart();
-										}
-									}}
-									className={`bg-dark flex w-full select-none justify-center text-center p-2 md:p-4 font-sunny text-3xl xl:text-4xl ${
-										players.length >= 2
-											? 'cursor-pointer outline-green-300 sm:hover:outline-white sm:active:scale-95'
-											: 'outline-red-300 cursor-not-allowed'
-									} outline outline-2 rounded-md text-white `}>
-									{players.length >= 2 ? 'START GAME' : 'NEED 2+ PLAYERS TO START GAME'}
+									onClick={handleGameStart}
+									className={`bg-dark flex w-full select-none justify-center text-center p-2 md:p-4 font-sunny text-3xl xl:text-4xl cursor-pointer outline-green-300 sm:hover:outline-white sm:active:scale-95 outline outline-2 rounded-md text-white `}>
+									{players.length >= 2 ? 'START GAME' : 'START SOLO GAME'}
 								</div>
 							) : (
 								players.length >= 2 && (
@@ -536,7 +512,6 @@ export default function LobbyPage() {
 						handleAvatarSelect={handleAvatarSelect}
 						setShowEntryPrompt={setShowEntryPrompt}
 						currentAvatar={currentAvatar}
-						currentUser={currentUser}
 						hostUserToken={hostUserToken}
 						error={error}
 					/>

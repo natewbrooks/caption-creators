@@ -12,7 +12,6 @@ function LobbyInfoSelectModal({
 	handleAvatarSelect,
 	setShowEntryPrompt,
 	currentAvatar,
-	currentUser,
 	hostUserToken,
 	error,
 }) {
@@ -31,11 +30,7 @@ function LobbyInfoSelectModal({
 					ENTER GAME NAME:
 				</div>
 				<input
-					placeholder={
-						currentUser?.displayName ||
-						playerName ||
-						(hostUserToken === userToken ? 'HOST' : 'ANONYMOUS')
-					}
+					placeholder={playerName || (hostUserToken === userToken ? 'HOST' : 'ANONYMOUS')}
 					className='font-manga w-full text-4xl md:text-5xl leading-none text-center bg-darkAccent rounded-md outline-none text-white cursor-pointer'
 					maxLength={12}
 					value={playerName}

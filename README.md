@@ -30,69 +30,32 @@
    - You can open multiple [http://localhost:3000](http://localhost:3000) tabs to utilize the multiplayer functionality locally.
 <br>
 
-## Setting up Leaderboard MySQL Database Locally
+## Playing
 
-1. **Download and Install MySQL**
-    - Download MySQL from the official site: [MySQL Downloads](https://dev.mysql.com/downloads/mysql/).
-    - During installation, choose a secure password and remember it, it will be used later.
-  
-2. **Configure System Path**
-    - Navigate to the MySQL installation bin directory. The default path on Windows OS is: `C:\Program Files\MySQL\MySQL Server X.Y\bin`
-    - Add the bin directory to your system's PATH:
-        - Open Start Menu, search for "Environment Variables".
-        - Click on "Environment Variables" at the bottom of the System Properties window.
-        - In the "System variables" section, select the Path variable and click Edit.
-        - Click New and enter the path to the MySQL bin directory.
-        - Click OK and close out of Environment Variables tabs.
-     
-3. **Access MySQL via Command Prompt**
-    - Open Command Prompt.
-    - Connect to MySQL by executing: `mysql -u root -p`. Enter your password when prompted.
-
-### MySQL Database and Users Table Setup
-
-Execute the following SQL commands to create the database and configure the user:
-
-```sql
-CREATE DATABASE leaderboard;
-USE leaderboard;
-
-CREATE TABLE users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(255) NOT NULL UNIQUE,
-    userToken CHAR(36) NOT NULL UNIQUE,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    score INT DEFAULT 0
-);
-
-CREATE USER 'leaderboard_user'@'localhost' IDENTIFIED BY 'pass@123';
-GRANT SELECT, INSERT, UPDATE, DELETE ON leaderboard.* TO 'leaderboard_user'@'localhost';
-FLUSH PRIVILEGES;
-```
+No account, API key, or database is needed. Host a lobby, pick an avatar, and start. One player can play a full game alone, and up to 9 can join with the lobby ID. Lobbies live in memory, so a restart clears them.
 
 <br>
 
-## Setting Up API Key Environment Variables
+## Environment Variables
 
-Enables use of OpenAI chat generation and YouTube searches
+Both are optional.
 
-1. **Create the `.env.local` File**
-   - Navigate to your project's root directory.
-   - Create a new file named `.env.local`.
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | Port to listen on. Defaults to `3000`. |
+| `YOUTUBE_API_KEY` | Searches YouTube for each submitted keyword. Without it, or when the quota runs out, videos come from a curated list. |
 
-2. **Add the Environment Variables**
-   - Open the `.env.local` file in a text editor.
-   - Add the following environment variables:
+For local development, put them in `.env.local`.
 
-    ```plaintext
-    # API keys
-    OPENAI_API_KEY="YOUR-OPENAI-API-KEY"
-    YOUTUBE_API_KEY="YOUR-YOUTUBE-API-KEY"
+<br>
 
-    # Server configuration
-    SERVER_URL="http://3.223.225.252"
-    ```
+## Deploying
 
-3. **Save and Verify**
-   - Save the `.env.local` file.
-   - Ensure that the variables are correctly loaded by calling them; generating or submitting a prompt call the OpenAI and YouTube API's respectively.
+The app and its websocket server run as one container, on `amd64` or `arm64`.
+
+```bash
+docker build -t caption-creators .
+docker run --init -p 3000:3000 caption-creators
+```
+
+For [Render](https://render.com), create a Blueprint from this repository. `render.yaml` defines a free web service.

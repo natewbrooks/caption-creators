@@ -1,24 +1,12 @@
 const gameModeConfig = require('./gameModes.json');
 const Game = require('./sequence/game');
 
-// import { updateLeaderboardScore } from '../../app/api/leaderboard/route';
-
 class GameManager {
-	constructor({
-		lobbyId,
-		io,
-		players,
-		hostUserToken,
-		gameMode = 'Standard',
-		updateLeaderboardScore,
-	}) {
+	constructor({ lobbyId, io, players, hostUserToken, gameMode = 'Standard' }) {
 		this.lobbyId = lobbyId;
 		this.io = io;
 		this.players = players;
 		this.videos = {};
-		this.playersFetchingVideo = [];
-
-		this.updateLeaderboardScore = updateLeaderboardScore;
 
 		this.game = null;
 		this.gameActive = false;
@@ -134,8 +122,6 @@ class GameManager {
 		if (this.game !== null) {
 			this.resetGameData();
 		}
-		console.log('NEW GAME STARTED');
-
 		this.initGameData();
 		this.notifyPlayers('game_start', {
 			hostUserToken: this.gameData.hostUserToken,
@@ -201,16 +187,13 @@ class GameManager {
 				return;
 			}
 
-			console.log('VOTE PHASE: ' + JSON.stringify(votePhase.userData));
-
 			// Count votes for player excluding self votes
 			let votesForPlayer = 0;
 			let selfVotesForPlayer = 0;
 
 			votePhase.userData.forEach((user, index) => {
-				const userVoteData = user.results.vote;
-				// Now you can use userVoteData to access the vote information for each user
-				console.log('User Vote Data:', userVoteData);
+				// Players who left or never voted have no vote
+				const userVoteData = user.results.vote || {};
 				// Count votes excluding self votes
 				Object.entries(userVoteData).forEach(([voteRecipientToken, voteValue]) => {
 					if (user.userToken === userToken) {
@@ -236,9 +219,6 @@ class GameManager {
 				roundData.scores[userToken].bonuses.selfless = { received: true, pts: 25 };
 				bonus += 25;
 			}
-
-			console.log('VOTES RECEIVED #: ' + JSON.stringify(votesForPlayer));
-			console.log('SELF VOTES RECEIVED #: ' + JSON.stringify(selfVotesForPlayer));
 
 			// Calculate majority bonus
 			if (votesForPlayer > this.players.length / 2) {
@@ -336,13 +316,12 @@ class GameManager {
 		});
 
 		this.updateRoundAndPhaseData();
-		console.log('GAME ROUND SCORE DATA: ' + JSON.stringify(roundData.scores));
 		this.notifyPlayers('score_data_update', {
 			roundScoreData: roundData.scores,
 		});
 	}
 
-	async calculateFinalScores() {
+	calculateFinalScores() {
 		this.updateRoundAndPhaseData();
 		if (!this.gameData || !this.gameData.finalScores) {
 			console.error('Invalid gameData or missing final scores:', this.gameData);
@@ -378,31 +357,12 @@ class GameManager {
 						winningPlayer = userToken;
 						winningPlayerScore = points;
 					}
-
-					// Add score to leaderboard database if they have an account
-					const player = this.players.find((player) => player.userToken === userToken);
-					const email = player?.email || null;
-
-					if (email) {
-						this.updateLeaderboardScore(email, points)
-							.then((success) => {
-								if (success) {
-									console.log(`Score updated for player with email ${email}`);
-								} else {
-									console.error(`Failed to update score for ${email}`);
-								}
-							})
-							.catch((error) => {
-								console.error(`Error updating score for ${email}:`, error);
-							});
-					}
 				}
 			});
 		});
 
 		this.gameActive = false;
 		this.gameData.finalScores.winner = winningPlayer;
-		console.log('FINAL SCORES:', JSON.stringify(this.gameData.finalScores));
 		this.updateRoundAndPhaseData();
 	}
 
@@ -412,11 +372,12 @@ class GameManager {
 			console.error('gameManager ERROR - No phase data found in handlePlayerAction()');
 			return;
 		}
+		// Late submissions from the previous phase must not finish the current one
+		if (key !== this.phaseData.key) return;
 
 		const playerData = this.phaseData.userData?.find((player) => player.userToken === userToken); // Find current phase data of the player provided
 		// If the phase changes restart users finished
 		if (!playerData) {
-			console.error('Action denied! Player not found for userToken:', userToken);
 			return;
 		}
 
@@ -434,13 +395,9 @@ class GameManager {
 		this.currentPhaseKey = key;
 		switch (key) {
 			case 'prompt':
-				console.log(userToken + ' USER KEYWORD: ' + data.prompt);
 				let generatedVideo = data.videoURL;
-				console.log('GENERATED VIDEO FIRST: ' + generatedVideo);
 				if (generatedVideo.trim() === '') {
-					// TODO: If there was not a video provided by the client then have the server try
-					generatedVideo = this.fetchYouTubeVideo(data.prompt);
-					console.log('GIVING HARDCODED VIDEO NO SUBMISSION: ', generatedVideo);
+					generatedVideo = this.getFallbackVideo();
 				}
 
 				playerData.results.prompt = data.prompt;
@@ -455,23 +412,18 @@ class GameManager {
 					selectedPlayer.prompt = data.prompt;
 					selectedPlayer.video = generatedVideo;
 				}
-				console.log('VIDEO ASSIGNMENTS: ' + JSON.stringify(this.roundData.videoAssignments));
 				break;
 			case 'caption':
-				console.log(userToken + ' USER CAPTIONED: ' + data.caption);
 				playerData.results.caption = data.caption;
 				break;
 			case 'preview':
-				console.log(userToken + ' USER FINISHED PREVIEWING VIDEOS');
 				// If stopwatch time is > than players.length * 60 (max yt short length), end phase
 				if (data?.time > this.players.length * 60) {
 					this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
 				}
 				break;
 			case 'vote':
-				console.log(userToken + ' USER VOTED: ' + JSON.stringify(data.vote));
 				playerData.results.vote = data.vote;
-				console.log('RESULTS FOM VOTE ACTION: ' + playerData.results);
 				break;
 		}
 
@@ -488,60 +440,51 @@ class GameManager {
 			(this.currentPhaseKey === key || this.players.length === 1)
 		) {
 			// If all players are finished its a transition, intro, or outro phase then we want to not wipe usersFinished
-			console.log('ALL PLAYERS FINISHED PHASE');
 			this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
 			this.updateRoundAndPhaseData();
 		}
-
-		console.log('currentPhaseData: ' + JSON.stringify(this.phaseData));
 	}
 
-	// Fetches hardcoded video for now, should be used to handle if the user didn't submit a prompt in timee
-	fetchYouTubeVideo(keyword) {
-		// if (keyword === '') {
-		// 	keyword = this.getAIKeyword();
-		// }
+	/** Stops the timers of a game nobody is in anymore. */
+	stop() {
+		this.game.rounds[this.currentRoundIndex]?.phases[this.currentPhaseIndex]?.stopPhaseTimer();
+		this.game.stopGameTimer();
+	}
 
+	/** Drops a departed player so the rest do not wait on them or their video. */
+	removePlayer(userToken) {
+		this.gameData.rounds.forEach((round) => {
+			round.videoAssignments = round.videoAssignments.filter((v) => v.userToken !== userToken);
+		});
+		this.usersFinishedCurrentPhase = this.usersFinishedCurrentPhase.filter((u) => u !== userToken);
+		this.updateRoundAndPhaseData();
+
+		if (
+			this.gameActive &&
+			!this.transitionPhaseKeys.includes(this.phaseData.key) &&
+			this.usersFinishedCurrentPhase.length === this.players.length
+		) {
+			this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
+		}
+	}
+
+	/** Picks a curated video, avoiding repeats within a game while possible. */
+	getFallbackVideo() {
 		const shortURLS = [
 			'https://www.youtube.com/shorts/x6iwZSURP44',
-			'https://www.youtube.com/shorts/z7-5tzA1XUM',
-			'https://www.youtube.com/shorts/UFbUVxN5sPo',
-			'https://www.youtube.com/shorts/NrjRIepLaWs',
 			'https://www.youtube.com/shorts/PF_eNg2DRHU',
 			'https://www.youtube.com/shorts/u6e_YSVby3E',
-			'https://www.youtube.com/shorts/oDx2t4UsaxU',
-			'https://www.youtube.com/shorts/zp64uAFLsDs',
-			'https://www.youtube.com/shorts/J_DejYaIlo8',
 			'https://www.youtube.com/shorts/sxmTTS4qros',
 			'https://www.youtube.com/shorts/HiDGfFOzfnk',
-			'https://www.youtube.com/shorts/LOhsmlzWVNk',
 			'https://www.youtube.com/shorts/IGaTcA3Y-CY',
 			'https://www.youtube.com/shorts/tSE--hsBe-4',
 			'https://www.youtube.com/shorts/63IX34q4Us0',
 			'https://www.youtube.com/shorts/nzFabfxNCpE',
-			'https://www.youtube.com/shorts/tEdVIAk9_3w',
 		];
-		const selected = shortURLS[Math.floor(Math.random() * shortURLS.length)];
-		console.log('SELECTED VIDEO: ' + selected);
-
-		return selected;
-	}
-
-	async getAIKeyword() {
-		try {
-			const response = await fetch(`/api/chatGPT/`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-			});
-			const data = await response.json();
-			if (response.ok) {
-				return data.message;
-			} else {
-				throw new Error('Failed to fetch random keyword: ' + data.error);
-			}
-		} catch (error) {
-			console.error('Error fetching random keyword:', error.message);
-		}
+		const used = this.gameData.rounds.flatMap((r) => r.videoAssignments.map((v) => v.video));
+		const unused = shortURLS.filter((url) => !used.includes(url));
+		const pool = unused.length > 0 ? unused : shortURLS;
+		return pool[Math.floor(Math.random() * pool.length)];
 	}
 
 	notifyPlayers(event, data) {
@@ -550,7 +493,6 @@ class GameManager {
 
 	updateCurrentRoundIndex(index) {
 		this.currentRoundIndex = index;
-		console.log(`Updated roundIndex to ${index}`);
 		this.updateRoundAndPhaseData();
 	}
 
@@ -559,26 +501,15 @@ class GameManager {
 		this.updateRoundAndPhaseData();
 		this.currentPhaseKey = this.phaseData.key;
 
-		if (
-			this.gameData.usersFetchingVideos?.length !== 0 &&
-			this.roundData?.phases[index - 1]?.key === 'prompt'
-		) {
-			console.log('THERES STILL SOMEONE SEARCHING FOR A VIDEO');
+		// Once prompting is over, fill in players who did not get a video. Earlier would block submitted ones.
+		if (this.roundData.phases[index - 1]?.key === 'prompt') {
+			this.roundData.videoAssignments.forEach((assignment) => {
+				if (!assignment.video) assignment.video = this.getFallbackVideo();
+			});
 		}
 
-		// ASSIGN RANDOM HARDCODED VIDEO IF A PLAYER DIDNT HAVE ONE ASSIGNED
-		this.roundData.videoAssignments = this.roundData.videoAssignments.map((assignment) => {
-			// Check if video is empty or undefined and fetch a new one
-			if (!assignment.video || assignment.video.trim() === '') {
-				assignment.video = this.fetchYouTubeVideo();
-			}
-			return assignment;
-		});
-
 		// If its a transition phase key then don't reset usersFinishedCurrentPhaseArray so those phases can utilize its data
-		console.log('NEW PHASE NAME: ' + this.currentPhaseKey);
 		if (!this.transitionPhaseKeys.includes(this.currentPhaseKey)) {
-			console.log('RESETTING USERS FINISHED: ' + this.currentPhaseKey);
 			this.usersFinishedCurrentPhase = [];
 		} else if (this.currentPhaseKey === 'outro') {
 			this.calculatePoints(this.roundData);

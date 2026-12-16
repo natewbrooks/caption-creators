@@ -50,7 +50,6 @@ class Round {
 			roundIndex: this.roundIndex,
 			message: 'ROUND ' + (this.roundIndex + 1) + ' STARTED',
 		});
-		console.log('ROUND ' + (this.roundIndex + 1) + ' STARTED');
 
 		this.initPhases();
 		this.phases[this.currentPhaseIndex].start();

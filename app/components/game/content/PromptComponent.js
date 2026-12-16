@@ -5,6 +5,33 @@ import ConfirmationModal from '../modules/ConfirmationModal';
 import { useSocket } from '@/app/contexts/SocketContext';
 import ActionAlertModal from '../modules/ActionAlertModal';
 
+const RANDOM_KEYWORDS = [
+	'cat vs cucumber',
+	'dramatic chipmunk',
+	'grandma reacts',
+	'wedding fail',
+	'dog on skateboard',
+	'goat screaming',
+	'office prank',
+	'baby laughing',
+	'parrot swearing',
+	'gym fail',
+	'cooking disaster',
+	'raccoon thief',
+	'karaoke gone wrong',
+	'robot dancing',
+	'penguin slipping',
+	'magic trick reveal',
+	'angry goose',
+	'tiny hamster house',
+	'haircut gone wrong',
+	'seagull steals chips',
+	'sleepy puppy',
+	'mascot falls over',
+	'dad jokes',
+	'unexpected ending',
+];
+
 const PromptComponent = ({
 	players,
 	gameData,
@@ -16,40 +43,20 @@ const PromptComponent = ({
 	const [keyword, setKeyword] = useState('');
 	const [showConfirmKeyword, setShowConfirmKeyword] = useState(false);
 	const [submitted, setSubmitted] = useState(false);
-	const [isGenerating, setIsGenerating] = useState(false);
 	const [isFetchingVideo, setIsFetchingVideo] = useState(false);
 
 	const { socket, userToken } = useSocket();
 
-	const generateRandomKeyword = async () => {
-		setIsGenerating(true);
-		try {
-			const response = await fetch(`/api/chatGPT/`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-			});
-			const data = await response.json();
-			if (response.ok) {
-				setKeyword(data.message);
-			} else {
-				throw new Error('Failed to fetch random keyword: ' + data.error);
-			}
-		} catch (error) {
-			console.error('Error fetching random keyword:', error.message);
-		}
-		setIsGenerating(false);
+	const generateRandomKeyword = () => {
+		setKeyword(RANDOM_KEYWORDS[Math.floor(Math.random() * RANDOM_KEYWORDS.length)]);
 	};
 
-	// Let the server know you are actively fetching video and then get the video
+	// Returns null when no video was found, the server then assigns a fallback
 	const fetchVideoForKeyword = async (keyword) => {
 		setIsFetchingVideo(true); // Set fetching video state
 		setShowConfirmKeyword(false);
-		socket.emit('player_fetching_video', { lobbyId, userToken, prompt }); // Emit signal to server
 
 		try {
-			// Emit a socket signal to let the server know
-			socket.emit('player_fetching_video', { lobbyId, userToken, prompt: keyword });
-
 			// Call the server-side API to fetch the video
 			const response = await fetch('/api/youtube', {
 				method: 'POST',
@@ -143,25 +150,15 @@ const PromptComponent = ({
 						/>
 						<div className={`flex flex-row w-full justify-between items-center mt-2 `}>
 							<div
-								onClick={() => {
-									if (!isGenerating) {
-										generateRandomKeyword();
-									}
-								}}
+								onClick={generateRandomKeyword}
 								className={`flex select-none space-x-2 items-center w-full text-start font-manga text-2xl whitespace-nowrap `}>
 								<span className={`text-white/40`}>or</span>
 								<div
-									className={` flex space-x-2 select-none items-center justify-end ${
-										isGenerating
-											? ''
-											: 'group cursor-pointer md:hover:underline underline-offset-4 '
-									}`}>
-									<span className={`text-green-300 `}>
-										{isGenerating ? 'GENERATING...' : 'GENERATE RANDOM'}{' '}
-									</span>
+									className={` flex space-x-2 select-none items-center justify-end group cursor-pointer md:hover:underline underline-offset-4`}>
+									<span className={`text-green-300 `}>GENERATE RANDOM </span>
 									<IoDice
 										size={20}
-										className={`select-none ${isGenerating ? 'animate-spin' : ''} `}
+										className={`select-none`}
 									/>
 								</div>
 							</div>
@@ -208,7 +205,7 @@ const PromptComponent = ({
 							<div className={`text-green-300 mr-1 pb-1`}>
 								<FaCheck size={14} />
 							</div>{' '}
-							{keyword.length}/30
+							{keyword.length}/24
 						</div>
 					</>
 				)}

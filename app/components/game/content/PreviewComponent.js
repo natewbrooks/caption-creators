@@ -64,7 +64,7 @@ const PreviewComponent = ({
 		if (seenVideos.size === uniqueVideosInRound) {
 			handleSubmit();
 		}
-	}, [seenVideos]);
+	}, [seenVideos, roundData]);
 
 	useEffect(() => {
 		if (players.length === 0 || !roundData || hasWatchedAllVideos) return;
@@ -75,7 +75,8 @@ const PreviewComponent = ({
 			roundData.videoAssignments.map((assignment) => assignment.video)
 		).size;
 
-		while (seenVideos.size < uniqueVideosInRound) {
+		// Bounded because a departed player's video can stay unseen
+		for (let i = 0; i < players.length && seenVideos.size < uniqueVideosInRound; i++) {
 			const nextPlayer = players[nextIndex];
 			const videoAssignment = roundData.videoAssignments.find(
 				(assignment) => assignment.userToken === nextPlayer?.userToken

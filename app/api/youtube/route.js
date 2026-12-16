@@ -1,26 +1,17 @@
-import { google } from 'googleapis';
-import https from 'https';
+const API_URL = 'https://www.googleapis.com/youtube/v3';
 
-const agent = new https.Agent({
-	keepAlive: true,
-	maxSockets: 50,
-	maxFreeSockets: 10,
-	keepAliveMsecs: 300000, // 5 minutes keep-alive
-});
+async function youtubeGet(resource, params) {
+	const query = new URLSearchParams({ ...params, key: process.env.YOUTUBE_API_KEY });
+	const response = await fetch(`${API_URL}/${resource}?${query}`, { cache: 'no-store' });
+	if (!response.ok) throw new Error(`YouTube API responded with ${response.status}`);
+	return response.json();
+}
 
 // Helper function
 // Attempts to find a YouTube Short (<= 60s)
 async function searchForShortVideo(prompt) {
-	const youtube = google.youtube({
-		version: 'v3',
-		auth: process.env.YOUTUBE_API_KEY,
-		http: {
-			agent,
-		},
-	});
-
 	// Search for videos using the prompt
-	const response = await youtube.search.list({
+	const search = await youtubeGet('search', {
 		q: prompt,
 		part: 'snippet',
 		maxResults: 10,
@@ -30,19 +21,19 @@ async function searchForShortVideo(prompt) {
 		videoSyndicated: 'true',
 	});
 
-	if (!response.data.items || response.data.items.length === 0) {
+	if (!search.items || search.items.length === 0) {
 		throw new Error('No videos found for the prompt');
 	}
 
 	// List of video the video id's returned based off the search
-	const videoIds = response.data.items.map((item) => item.id.videoId).join(',');
-	const detailsResponse = await youtube.videos.list({
+	const videoIds = search.items.map((item) => item.id.videoId).join(',');
+	const details = await youtubeGet('videos', {
 		id: videoIds,
 		part: 'contentDetails,snippet',
 	});
 
 	// Get rid of the items that are > 60s
-	const filteredItems = detailsResponse.data.items.filter((item) => {
+	const filteredItems = details.items.filter((item) => {
 		const duration = item.contentDetails.duration;
 		const match = duration.match(/PT(?:(\d+)M)?(\d+)S/);
 		const minutes = match && match[1] ? parseInt(match[1], 10) : 0;
@@ -51,9 +42,7 @@ async function searchForShortVideo(prompt) {
 	});
 
 	if (filteredItems.length === 0) {
-		console.log('No videos under 60 seconds found');
-		let randomIndex = Math.floor(Math.random() * filteredItems.length);
-		return filteredItems[randomIndex];
+		throw new Error('No videos under 60 seconds found');
 	}
 
 	// Send a random index of the videos under 60s
@@ -67,19 +56,16 @@ async function searchForShortVideo(prompt) {
 
 // Request to fetch a YouTube video based off the provided prompt
 export async function POST(req) {
+	// Without a key or a result, the game server assigns a curated fallback video
+	if (!process.env.YOUTUBE_API_KEY) return Response.json({ videoURL: null });
+
 	try {
 		const { prompt } = await req.json();
 		const result = await searchForShortVideo(prompt);
 
-		return new Response(JSON.stringify(result), {
-			status: 200,
-			headers: { 'Content-Type': 'application/json' },
-		});
+		return Response.json(result);
 	} catch (error) {
-		console.error('Error with YouTube API:', error);
-		return new Response(JSON.stringify({ error: error.message }), {
-			status: 500,
-			headers: { 'Content-Type': 'application/json' },
-		});
+		console.error('Error with YouTube API:', error.message);
+		return Response.json({ videoURL: null });
 	}
 }

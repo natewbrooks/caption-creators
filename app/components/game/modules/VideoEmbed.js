@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import YouTube from 'react-youtube';
 import getYouTubeId from 'get-youtube-id';
 import AutoSizer from 'react-virtualized-auto-sizer';
@@ -7,6 +7,7 @@ const VideoEmbed = ({ url, handleVideoEnd }) => {
 	const [videoId, setVideoId] = useState('');
 	const [ended, setEnded] = useState(false);
 	const [skipTimer, setSkipTimer] = useState(5);
+	const startedAt = useRef(null);
 
 	useEffect(() => {
 		if (url) {
@@ -17,6 +18,7 @@ const VideoEmbed = ({ url, handleVideoEnd }) => {
 				return;
 			}
 
+			startedAt.current = null;
 			setVideoId(id);
 			setEnded(false);
 		}
@@ -64,6 +66,13 @@ const VideoEmbed = ({ url, handleVideoEnd }) => {
 		}
 	};
 
+	/** Some Shorts loop without ever firing `onEnd`, so treat the first restart as the end. */
+	const handlePlay = ({ target }) => {
+		startedAt.current ??= Date.now();
+		const playedFor = (Date.now() - startedAt.current) / 1000;
+		if (playedFor > target.getDuration() - 1 && target.getCurrentTime() < 1) handleOnEnd();
+	};
+
 	return (
 		<div
 			style={{ flexGrow: 1, minHeight: 0 }}
@@ -100,19 +109,19 @@ const VideoEmbed = ({ url, handleVideoEnd }) => {
 							<YouTube
 								videoId={videoId}
 								opts={{
+									host: 'https://www.youtube-nocookie.com',
 									height: height,
 									width: width,
 									playerVars: {
 										autoplay: 1,
 									},
 								}}
+								onPlay={handlePlay}
 								onEnd={() => {
 									setEnded(true);
 									handleOnEnd();
 								}}
-								// onError={() => {
-								// 	setError(true);
-								// }}
+								onError={handleOnEnd}
 							/>
 						</div>
 					)}

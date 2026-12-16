@@ -17,27 +17,20 @@ export const SocketProvider = ({ children }) => {
 			}
 			setUserToken(token);
 
-			const newSocket = io(
-				process.env.NODE_ENV === 'production' ? process.env.SERVER_URL : 'http://localhost:3000',
-				{
-					// Connect the users websocket to our development server
-					query: { token: token },
-					forceNew: true,
-				}
-			);
-
-			newSocket.on('connect', () => {
-				console.log(`Connected with SOCKET ID: ${newSocket.id}`); // Socket ID can't be persistent through reload, hence why we keep track of userToken.
-				console.log(`Connected with USER TOKEN: ${token}`);
-			});
-
+			// No URL means same origin
+			const newSocket = io({ forceNew: true });
 			setSocket(newSocket);
 
 			return () => newSocket.close();
 		}
 	}, []);
 
-	return <SocketContext.Provider value={{ socket, userToken }}>{children}</SocketContext.Provider>;
+	// Pages register socket listeners on mount, so wait for the socket to exist
+	return (
+		<SocketContext.Provider value={{ socket, userToken }}>
+			{socket && children}
+		</SocketContext.Provider>
+	);
 };
 
 export const useSocket = () => useContext(SocketContext);

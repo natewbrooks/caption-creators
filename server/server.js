@@ -21,44 +21,49 @@ const activeGames = {}; // Maps lobby IDs to active GameManager instances
 
 app.prepare().then(() => {
 	const server = createServer((req, res) => handle(req, res));
-
-	const io = new Server(server, {
-		cors: {
-			origin: '*',
-			methods: ['GET', 'POST'],
-		},
+	// Next 14 proxies upgrade requests with an absolute URL to any host (GHSA-c4j6-fc7j-m34r)
+	server.on('upgrade', (req) => {
+		if (!req.url.startsWith('/')) req.url = '/';
 	});
 
-	io.on('connection', (socket) => {
-		console.log('New user connected to server');
+	const io = new Server(server);
 
-		socket.on('create_lobby', (data) => createLobby(socket, data, io));
-		socket.on('join_lobby', (data) => joinLobby(socket, data, io));
-		socket.on('leave_lobby', () => leaveLobby(socket, io));
-		socket.on('return_to_lobby', (data) => bringPartyToLobby(socket, data, io));
-		socket.on('update_player_name', (data) =>
+	io.on('connection', (socket) => {
+		// A bad payload must not crash the process for every other lobby
+		const on = (event, handler) =>
+			socket.on(event, (data) => {
+				try {
+					handler(data ?? {});
+				} catch (error) {
+					console.error(`Error handling ${event}:`, error);
+				}
+			});
+
+		on('create_lobby', (data) => createLobby(socket, data, io));
+		on('join_lobby', (data) => joinLobby(socket, data, io));
+		on('leave_lobby', () => leaveLobby(socket, io));
+		on('return_to_lobby', (data) => bringPartyToLobby(socket, data, io));
+		on('update_player_name', (data) =>
 			updatePlayerName(data.lobbyId, data.userToken, data.socket, data.playerName, io)
 		);
-		socket.on('set_game_mode', (data) => setGameMode(socket, data, io));
-		socket.on('fetch_lobby_details', (data) => fetchLobbyDetails(socket, data, io));
-		socket.on('user_fetching_video', (data) => userFetchingVideo(data));
-		socket.on('avatar_selected', (data) => avatarSelected(socket, data, io));
+		on('set_game_mode', (data) => setGameMode(socket, data, io));
+		on('fetch_lobby_details', (data) => fetchLobbyDetails(socket, data, io));
+		on('avatar_selected', (data) => avatarSelected(socket, data, io));
 
-		socket.on('game_page_loaded', (data) => handleGamePageLoaded(socket, data, io));
+		on('game_page_loaded', (data) => handleGamePageLoaded(socket, data, io));
 		// Create new GameManager object for new game and hash it with lobbyID as key
-		socket.on('start_game', (data) => startGame(data, io));
-		socket.on('leave_game', () => leaveGame(socket, io));
+		on('start_game', (data) => startGame(data, io));
 		// Generalized socket connection with standardized data format to delegate to lobbyID's active GameManager
-		socket.on('game_action', (data) => {
+		on('game_action', (data) => {
 			handleGameAction(socket, data);
 		});
 
 		// On reload add the player to disconnect queue to make them eligible for disconnect
-		socket.on('reload', (userToken) => disconnectQueue.push(userToken));
+		on('reload', (userToken) => disconnectQueue.push(userToken));
 
-		socket.on('disconnect', () => disconnect(socket, io));
+		on('disconnect', () => disconnect(socket, io));
 		// If the connected player is in the disconnect queue, remove them from the queue because they have restored their session.
-		socket.on('restore_session', (userToken) => restoreSession(socket, userToken, io));
+		on('restore_session', (userToken) => restoreSession(socket, userToken, io));
 	});
 
 	server.listen(port, () => console.log(`> Ready on http://localhost:${port}`));
@@ -98,7 +103,6 @@ function handleGamePageLoaded(socket, { lobbyId, userToken }, io) {
 				players: lobby.members,
 				hostUserToken: lobby.hostUserToken,
 				gameMode: lobby.gameMode,
-				updateLeaderboardScore: updateLeaderboardScore,
 			});
 			activeGames[lobbyId] = gameManager;
 			gameManager.startNewGame();
@@ -111,7 +115,7 @@ function handleGamePageLoaded(socket, { lobbyId, userToken }, io) {
 	}
 }
 
-function restoreSession(socket, userToken, IO) {
+function restoreSession(socket, userToken, io) {
 	if (disconnectQueue.includes(userToken)) {
 		disconnectQueue.splice(disconnectQueue.indexOf(userToken), 1);
 
@@ -122,17 +126,12 @@ function restoreSession(socket, userToken, IO) {
 
 			// This ensures the user's socket is subscribed to the lobby's room again
 			socket.join(lobbyId);
-			console.log(
-				`User ${userToken} reconnected and joined lobby ${lobbyId} with new socket ID ${socket.id}`
-			);
 			if (lobbyId) {
 				io.to(lobbyId).emit('disconnectTimerEnded', userToken);
 			}
 
 			// Send an update to all members of the lobby about the reconnection
 			updateLobby(lobbyId, io);
-		} else {
-			console.log(`Lobby not found for userToken ${userToken}. Cannot restore session.`);
 		}
 	}
 }
@@ -142,10 +141,8 @@ function disconnect(socket, io) {
 	const disconnectingUser = findUserToken(socket.id);
 	// If there was a page reload, the disconnecting user would have been added to the disconnect queue.
 	if (disconnectingUser && disconnectQueue.includes(disconnectingUser)) {
-		console.log('Start timeout for session');
 		// Emit to all clients in the lobby that the disconnect timer has started for this user
 		let lobbyId = findLobbyId(disconnectingUser);
-		let game = activeGames[findLobbyId(disconnectingUser)];
 		if (lobbyId) {
 			io.to(lobbyId).emit('disconnectTimerStarted', {
 				userToken: disconnectingUser,
@@ -155,15 +152,11 @@ function disconnect(socket, io) {
 
 		setTimeout(() => {
 			// If the user has reconnected before the timeout finishes, then it won't trigger a disconnect
-			if (!disconnectQueue.includes(disconnectingUser)) {
-				console.log(disconnectingUser + ' user session restored!');
-			} else {
+			if (disconnectQueue.includes(disconnectingUser)) {
+				disconnectQueue.splice(disconnectQueue.indexOf(disconnectingUser), 1);
 				leaveLobby(socket, io);
 				if (lobbyId) {
 					io.to(lobbyId).emit('disconnectTimerEnded', disconnectingUser);
-				}
-				if (game) {
-					leaveGame(socket, io);
 				}
 			}
 		}, 10000); // Adjust the timeout duration as needed
@@ -206,7 +199,7 @@ function findLobbyId(userToken) {
 }
 
 // Creates a new lobby with a unique ID and adds the host as the first member.
-function createLobby(socket, { hostUserToken, playerName, email }, io) {
+function createLobby(socket, { hostUserToken, playerName }, io) {
 	/* Generate unique lobby ID with 4 digits (no underscores or hyphens), 62! possible combinations */
 	let lobbyId = nanoid();
 	// If the lobbyId is already in use create a new one until it isn't already used
@@ -228,7 +221,6 @@ function createLobby(socket, { hostUserToken, playerName, email }, io) {
 				{
 					id: socket.id,
 					name: playerName,
-					email: email,
 					isHost: true,
 					userToken: hostUserToken,
 					avatar: null,
@@ -237,16 +229,14 @@ function createLobby(socket, { hostUserToken, playerName, email }, io) {
 			avatars: range,
 			takenAvatars: {},
 		};
-		console.log(lobbies[lobbyId].avatars);
 		socket.join(lobbyId); // Add the host's socket to the lobby room.
 		updateLobby(lobbyId, io); // Update all clients with the new lobby details.
 		socket.emit('lobby_created', { lobbyId, hostUserToken }); // Notify the host that the lobby has been created.
-		console.log('Created new lobby: ' + lobbyId);
 	});
 }
 
 // Allows a player to join an existing lobby if it exists and they are not already a member.
-function joinLobby(socket, { lobbyId, playerName, userToken, email }, io) {
+function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
 	const lobby = lobbies[lobbyId];
 	if (!lobby) {
 		socket.emit('error_joining', 'Lobby does not exist.'); // Inform the player if the lobby doesn't exist.
@@ -275,17 +265,15 @@ function joinLobby(socket, { lobbyId, playerName, userToken, email }, io) {
 		lobbyId: lobbyId,
 		name: playerName,
 		userToken: userToken,
-		email: email,
 		avatar: lobby.avatar,
 	});
 
 	socket.join(lobbyId); // Add the player's socket to the lobby room.
 	updateLobby(lobbyId, io); // Update all clients with the new lobby details.
 	socket.emit('lobby_joined', { lobbyId, gameMode: lobby.gameMode }); // Notify the player that they have joined the lobby.
-	console.log('User connected to lobby: ' + lobbyId);
 }
 
-function addLobbyMember(socket, { lobbyId, name, userToken, email, avatar }) {
+function addLobbyMember(socket, { lobbyId, name, userToken, avatar }) {
 	const lobby = lobbies[lobbyId];
 	try {
 		lobby.members.push({
@@ -293,7 +281,6 @@ function addLobbyMember(socket, { lobbyId, name, userToken, email, avatar }) {
 			name: name,
 			isHost: userToken === lobby.hostUserToken,
 			userToken: userToken,
-			email: email || null,
 			avatar: avatar || null,
 		});
 	} catch (error) {
@@ -315,6 +302,7 @@ function bringPartyToLobby(socket, { lobbyId, userToken }, io) {
 			});
 
 			lobby.gamePageLoaded = [];
+			activeGames[lobbyId].stop();
 			delete activeGames[lobbyId];
 		}
 	}
@@ -335,8 +323,6 @@ function updateLobby(lobbyId, io) {
 
 	if (!game) return;
 	game.gameData.hostUserToken = lobby.hostUserToken;
-
-	console.log('lobby ' + lobbyId + ' taken: ' + JSON.stringify(lobby.takenAvatars));
 }
 
 // Handles a player leaving a lobby, including deleting the lobby if it becomes empty, and reassigning the host.
@@ -346,9 +332,6 @@ function leaveLobby(socket, io) {
 		const index = lobby.members.findIndex((member) => member.id === socket.id);
 		if (index !== -1) {
 			const disconnectedMember = lobby.members.splice(index, 1)[0]; // Remove the player from the lobby.
-			console.log(
-				(disconnectedMember.isHost ? 'Host' : 'User') + ' disconnected from lobby: ' + lobbyId
-			);
 
 			// Free up disconnected users avatar
 			Object.entries(lobby.takenAvatars).forEach(([key, value]) => {
@@ -358,18 +341,14 @@ function leaveLobby(socket, io) {
 			});
 
 			// To remove disconnected user from players who have game rendered (so other players don't have the waiting to load screen)
-			const gamePageLoadedMemberIndex = lobby.gamePageLoaded.findIndex((user) => {
-				user.userToken === disconnectedMember.userToken;
-			});
-			if (gamePageLoadedMemberIndex !== -1) {
-				lobby.gamePageLoaded.splice(gamePageLoadedMemberIndex, 1);
-			}
+			lobby.gamePageLoaded = lobby.gamePageLoaded.filter(
+				(userToken) => userToken !== disconnectedMember.userToken
+			);
 
 			if (lobby.members.length === 0) {
-				console.log(`Lobby ${lobbyId} is now empty and will be deleted.`);
 				delete lobbies[lobbyId]; // Delete the lobby if it's empty.
 				if (activeGames[lobbyId]) {
-					console.log(`Game ${lobbyId} is deleted.`);
+					activeGames[lobbyId].stop();
 					delete activeGames[lobbyId];
 				}
 			} else {
@@ -379,8 +358,8 @@ function leaveLobby(socket, io) {
 					const newHostIndex = Math.floor(Math.random() * lobby.members.length);
 					lobby.members[newHostIndex].isHost = true;
 					lobby.hostUserToken = lobby.members[newHostIndex].userToken;
-					console.log('Lobby ' + lobbyId + ' has a new host: ' + lobby.hostUserToken);
 				}
+				activeGames[lobbyId]?.removePlayer(disconnectedMember.userToken);
 			}
 
 			updateLobby(lobbyId, io); // Update all clients with the new lobby details.
@@ -399,19 +378,8 @@ function startGame({ lobbyId, userToken }, io) {
 		} else {
 			// If there is a winner (meaning the game is over) allow restart
 			if (!activeGames[lobbyId].gameActive) {
-				activeGames[lobbyId].startNewGame();
 				activeGames[lobbyId].hostUserToken = userToken;
-			} else {
-				// If the user was participating in the game, reconnect them
-				if (
-					activeGames[lobbyId].roundData[0]?.userData.find((user) => user.userToken === userToken)
-				) {
-					io.lobbyId.to(lobbyId).emit('navigate_to_game', {
-						path: `/game/${lobbyId}`,
-					});
-
-					updateLobby(lobbyId, io);
-				}
+				activeGames[lobbyId].startNewGame();
 			}
 		}
 	} else {
@@ -451,7 +419,6 @@ function handleGameAction(socket, { lobbyId, key, userToken, isFinished, data })
 	const gameManager = activeGames[lobbyId];
 	if (gameManager) {
 		try {
-			console.log('GAME ACTION DATA (SERVER): ' + JSON.stringify(data));
 			gameManager.handlePlayerAction(key, userToken, isFinished, data);
 		} catch (error) {
 			console.error('Error handling action:', error);
@@ -549,7 +516,6 @@ function updatePlayerName(lobbyId, userToken, socket, playerName, io) {
 function updateUserSocketId(lobbyId, userToken, newSocketId, io) {
 	const lobby = lobbies[lobbyId];
 	if (!lobby) {
-		console.log(`Lobby ${lobbyId} not found.`);
 		return;
 	}
 
@@ -557,47 +523,5 @@ function updateUserSocketId(lobbyId, userToken, newSocketId, io) {
 	if (member) {
 		member.id = newSocketId; // Update the member's socket ID
 		updateLobby(lobbyId, io); // Reflect this change to all members of the lobby
-	} else {
-		console.log(`User with userToken ${userToken} not found in lobby ${lobbyId}.`);
 	}
-}
-
-async function fetchYouTubeVideo(prompt) {
-	return fetch('http://localhost:3000/api/youtube', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ prompt }),
-	})
-		.then((response) => response.json())
-		.then((data) => data.success)
-		.catch((error) => {
-			console.error('Error fetching youtube video:', error);
-			return false;
-		});
-}
-
-function userFetchingVideo({ lobbyId, userToken, prompt }) {
-	const lobby = lobbies[lobbyId];
-	const game = activeGames[lobbyId];
-	if (game && !game.playersFetchingVideos.includes(userToken)) {
-		console.log('USER ', userToken, ' IS FETCHING VIDEO!');
-		game.playersFetchingVideos.push(userToken);
-	}
-}
-
-async function updateLeaderboardScore(email, score) {
-	const fetch = (await import('node-fetch')).default;
-	console.log('(SERVER) EMAIL: ', email, ' SCORE: ', score);
-
-	return fetch('http://localhost:3000/api/leaderboard', {
-		method: 'PUT',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ email, score }),
-	})
-		.then((response) => response.json())
-		.then((data) => console.log(JSON.stringify(data)))
-		.catch((error) => {
-			console.error('Error updating leaderboard score:', error);
-			return false;
-		});
 }

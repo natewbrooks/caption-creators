@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: caption-creators
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: YOUTUBE_API_KEY # optional
+        sync: false
