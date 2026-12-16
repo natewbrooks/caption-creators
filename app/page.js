@@ -83,7 +83,7 @@ export default function Home() {
 						className={`text-yellow-300 font-sunny leading-[0.75] md:leading-none text-[min(5rem,11.5vh)] md:text-[8rem] xxl:text-[12rem]`}>
 						Caption Creators
 					</h1>
-					<div className='absolute z-[1] right-2 md:-right-10 bottom-0 md:bottom-5 -rotate-6'>
+					<div className='splash absolute right-2 md:-right-10 bottom-0 md:bottom-5'>
 						<h1
 							data-text='BEST WITH 3+ PLAYERS!'
 							className='font-manga text-sm md:text-xl text-green-300 text-nowrap'>
