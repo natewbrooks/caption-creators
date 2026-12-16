@@ -327,12 +327,11 @@ export default function GamePage() {
 				className={`flex flex-col w-full items-center h-full space-y-2 leading-none text-center`}>
 				<div
 					className={`flex md:hidden flex-col xs:flex-row justify-center items-center pt-2 xs:pt-0 xs:justify-between space-x-2 w-full`}>
-					{/* <BackButton
-						goHome={true}
-						text={'EXIT GAME'}
-					/> */}
-
-					<div className={`flex w-fit text-nowrap items-center justify-center space-x-1`}>
+					<div className={`flex w-fit text-nowrap items-center justify-center space-x-2`}>
+						<BackButton
+							goHome={true}
+							text=''
+						/>
 						<h1
 							data-text={`${lobbyId}`}
 							className='translate-y-[0.05rem] text-yellow-300 text-xl font-manga select-none'>
@@ -486,6 +485,7 @@ export default function GamePage() {
 									setTimeLeftAtSubmit={setTimeLeftAtSubmit}
 									vote={vote}
 									setVote={setVote}
+									usersFinished={usersFinished}
 								/>
 							)}
 

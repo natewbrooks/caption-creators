@@ -436,7 +436,8 @@ class GameManager {
 					let randomIndex = Math.floor(Math.random() * unassignedPlayers.length);
 					let selectedPlayer = unassignedPlayers[randomIndex];
 					selectedPlayer.prompterUserToken = userToken;
-					selectedPlayer.prompt = prompt;
+					// A fallback video has nothing to do with the keyword
+					selectedPlayer.prompt = data.videoURL ? prompt : '';
 					selectedPlayer.video = generatedVideo;
 				}
 				break;

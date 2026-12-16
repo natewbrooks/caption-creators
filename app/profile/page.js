@@ -223,7 +223,7 @@ export default function ProfilePage() {
 						)}
 					</div>
 				) : loading ? null : (
-					<h1 className='text-5xl font-sunny'>
+					<h1 className='text-4xl md:text-5xl text-center font-sunny'>
 						<span
 							onClick={() => router.push('/login')}
 							className='text-green-300 cursor-pointer sm:hover:opacity-50 sm:active:scale-95 underline underline-4 underline-offset-8 rounded-md'>

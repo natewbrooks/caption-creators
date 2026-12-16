@@ -85,7 +85,7 @@ export default function RootLayout({ children }) {
 						content='/path/to/image.jpg'
 					/>
 				</Helmet>
-				<body className={`xs:p-2 sm:p-4 md:p-8 overflow-hidden w-full h-screen `}>
+				<body className={`xs:p-2 sm:p-4 md:p-8 overflow-hidden w-full h-screen supports-[height:100dvh]:h-dvh`}>
 					<div className='absolute'>
 						<div className={`${isPageLoaded ? 'background' : ''}`}></div>
 						<div className={`${isPageLoaded ? 'backgroundOffset' : ''}`}></div>

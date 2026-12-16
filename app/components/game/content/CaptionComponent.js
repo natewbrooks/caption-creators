@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { FaArrowRight } from 'react-icons/fa6';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import ConfirmationModal from '../modules/ConfirmationModal';
+import KeywordLabel from '../modules/KeywordLabel';
 import VideoEmbed from '../modules/VideoEmbed';
 import { useSocket } from '@/app/contexts/SocketContext';
 
@@ -40,6 +41,11 @@ const CaptionComponent = ({
 			}
 		}
 	}, [roundIndex, roundData, currentUserDisplayed, setCurrentVideoDisplayed, userToken]);
+
+	// Keep what was typed when time runs out
+	useEffect(() => {
+		if (gamePhaseTimer === 1 && currentCaption.trim() && !confirmedCaption) handleCaptionSubmit();
+	}, [gamePhaseTimer]);
 
 	const handleCaptionSubmit = () => {
 		if (socket) {
@@ -77,6 +83,10 @@ const CaptionComponent = ({
 				/>
 			)}
 			<div className={`relative flex flex-col w-full h-full justify-between `}>
+				<KeywordLabel
+					roundData={roundData}
+					userToken={userToken}
+				/>
 				<VideoEmbed url={currentVideoDisplayed} />
 
 				{confirmedCaption ? (

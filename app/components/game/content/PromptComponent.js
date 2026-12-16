@@ -52,6 +52,11 @@ const PromptComponent = ({
 		}
 	};
 
+	// Use what was typed instead of a random video when time runs out. The search takes a moment.
+	useEffect(() => {
+		if (gamePhaseTimer <= 3 && keyword.trim() && !submitted && !isFetchingVideo) handleSubmit();
+	}, [gamePhaseTimer]);
+
 	const handleSubmit = async () => {
 		const videoURL = await fetchVideoForKeyword(keyword);
 		setShowConfirmKeyword(false);

@@ -376,7 +376,7 @@ export default function LobbyPage() {
 				id='lobby-header '
 				className={`flex flex-col space-y-1 mt-2 mb-2 md:mb-4 leading-none justify-center text-center`}>
 				<div className={`relative`}>
-					<div className={`flex xs:flex-row flex-col space-x-2 w-full items-center justify-center`}>
+					<div className={`flex space-x-2 w-full items-center justify-center`}>
 						<h1
 							data-text={`Lobby ID`}
 							className='font-sunny text-[2.35rem] sm:text-[3.4rem] select-none'>
@@ -387,21 +387,19 @@ export default function LobbyPage() {
 							className='text-4xl sm:text-5xl flex font-manga select-text text-yellow-300'>
 							{lobbyId}
 						</h1>
+						<button
+							aria-label='Copy lobby ID'
+							onClick={handleLobbyIdCopy}
+							className='bg-dark p-2 rounded-full text-white sm:hover:opacity-50 sm:active:scale-95'>
+							<FaCopy size={18} />
+						</button>
 					</div>
 
-					<div
-						className={`absolute right-1 xs:-right-8 bottom-2 sm:bottom-4 sm:-right-10 xxl:bottom-12  bg-dark p-2 rounded-full`}>
-						<FaCopy
-							onClick={handleLobbyIdCopy}
-							size={18}
-							className={`text-white  cursor-pointer sm:hover:opacity-50 sm:active:scale-95`}
-						/>
-					</div>
 				</div>
 				<div className={`flex w-full justify-center space-x-2 whitespace-nowrap`}>
 					<h1
 						data-text={`~`}
-						className='font-manga text-2xl sm:text-3xl select-none'>
+						className='hidden md:block font-manga text-2xl sm:text-3xl select-none'>
 						<span className={`text-green-300`}>~</span>
 					</h1>
 					<h1
@@ -445,7 +443,7 @@ export default function LobbyPage() {
 					</div>
 					<h1
 						data-text={`~`}
-						className='font-manga text-2xl sm:text-3xl select-none'>
+						className='hidden md:block font-manga text-2xl sm:text-3xl select-none'>
 						<span className={`text-green-300`}>~</span>
 					</h1>
 				</div>

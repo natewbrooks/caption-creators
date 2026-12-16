@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { FaArrowRight } from 'react-icons/fa6';
+import GameButton from '../modules/GameButton';
 import VideoEmbed from '../modules/VideoEmbed';
 import { useSocket } from '@/app/contexts/SocketContext';
 
@@ -19,11 +20,13 @@ const VotingComponent = ({
 	setTimeLeftAtSubmit,
 	vote,
 	setVote,
+	usersFinished,
 }) => {
 	const [totalVotes, setTotalVotes] = useState(5); // Total votes allowed for clients
 	const [votesUsed, setVotesUsed] = useState(0); // Current client's number of votes used
 	const [LinkedCaptionPhaseData, setLinkedCaptionPhaseData] = useState(null);
 	const [caption, setCaption] = useState('');
+	const [done, setDone] = useState(false); // Lets a player finish without using every vote
 	const voteRef = useRef(vote); // Create a ref to track the latest vote state
 
 	const { socket, userToken } = useSocket();
@@ -42,7 +45,7 @@ const VotingComponent = ({
 		if (totalVotes === votesUsed) {
 			console.log('USER ' + userToken + ' SUBMITTED VOTE!! ' + Array.from(vote));
 		}
-	}, [vote]);
+	}, [vote, done]);
 
 	const addVote = () => {
 		if (votesUsed < totalVotes && currentUserDisplayed) {
@@ -73,7 +76,7 @@ const VotingComponent = ({
 		socket.emit('game_action', {
 			lobbyId: lobbyId,
 			userToken: userToken,
-			isFinished: votesUsed === totalVotes,
+			isFinished: done || votesUsed === totalVotes,
 			key: 'vote',
 			data: { vote: voteObject },
 		});
@@ -147,6 +150,15 @@ const VotingComponent = ({
 							+1 VOTE
 						</div>
 					</div>
+				</div>
+				<div className='w-full p-2 bg-dark rounded-b-md border-2 border-t-0 border-darkAccent'>
+					<GameButton
+						color={done ? 'yellow' : 'green'}
+						onClick={() => setDone(!done)}>
+						{done
+							? `KEEP VOTING (${usersFinished.length}/${players.length} DONE)`
+							: 'DONE VOTING'}
+					</GameButton>
 				</div>
 			</div>
 		</>
