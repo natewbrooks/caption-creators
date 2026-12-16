@@ -52,19 +52,19 @@ export default function RegisterPage() {
 				text={'RETURN'}
 			/>
 
-			<div className='relative w-full h-full flex justify-center items-center'>
+			<div className='w-full h-full min-h-0 overflow-y-auto p-1 flex'>
 				<div
-					className={`w-fit md:min-w-[400px] max-w-[800px] h-fit bg-dark p-4 rounded-md outline outline-2 outline-darkAccent`}>
+					className={`m-auto w-fit md:min-w-[400px] max-w-[800px] h-fit bg-dark p-4 rounded-md outline outline-2 outline-darkAccent`}>
 					{registered ? (
 						<>
-							<h1 className={`text-6xl text-center font-sunny px-4`}>ACCOUNT REGISTERED</h1>
+							<h1 className={`text-4xl md:text-6xl text-center font-sunny px-4`}>ACCOUNT REGISTERED</h1>
 							<h2 className={`pt-2 text-2xl text-center text-white font-manga`}>
 								Redirecting to home page...
 							</h2>
 						</>
 					) : (
 						<>
-							<h1 className={`text-6xl text-center font-sunny px-4`}>REGISTER ACCOUNT</h1>
+							<h1 className={`text-4xl md:text-6xl text-center font-sunny px-4`}>REGISTER ACCOUNT</h1>
 							<form
 								onSubmit={(e) => {
 									e.preventDefault();

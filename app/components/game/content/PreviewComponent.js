@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import GameButton from '../modules/GameButton';
+import KeywordLabel from '../modules/KeywordLabel';
 import VideoEmbed from '../modules/VideoEmbed';
 import { useSocket } from '@/app/contexts/SocketContext';
 
@@ -143,15 +145,10 @@ const PreviewComponent = ({
 							?.name.toUpperCase() || 'NONE SELECTED'}
 						{`'s VIDEO`}
 					</h1>
-					{hasWatchedAllVideos && (
-						<div className={`flex flex-col w-full h-full justify-center items-center`}>
-							<h1
-								data-text={`YOU'VE WATCHED ALL VIDEOS! (${players.length}/${usersFinished.length})`}
-								className='text-2xl font-manga text-green-300 text-nowrap'>
-								{`YOU'VE WATCHED ALL VIDEOS! (${usersFinished.length}/${players.length})`}
-							</h1>
-						</div>
-					)}
+					<KeywordLabel
+						roundData={roundData}
+						userToken={currentUserDisplayed}
+					/>
 				</div>
 
 				<div className={`w-full h-full`}>
@@ -159,6 +156,22 @@ const PreviewComponent = ({
 						url={currentVideoDisplayed}
 						handleVideoEnd={handleVideoEnd}
 					/>
+				</div>
+				<div className='flex space-x-2 w-full p-2 bg-dark rounded-b-md border-2 border-darkAccent'>
+					{hasWatchedAllVideos ? (
+						<span className='w-full py-1 text-center font-manga text-2xl text-green-300'>
+							{`WAITING FOR OTHERS (${usersFinished.length}/${players.length} DONE)`}
+						</span>
+					) : (
+						<>
+							<GameButton
+								color='yellow'
+								onClick={handleVideoEnd}>
+								NEXT VIDEO
+							</GameButton>
+							<GameButton onClick={handleSubmit}>DONE</GameButton>
+						</>
+					)}
 				</div>
 			</div>
 		</>

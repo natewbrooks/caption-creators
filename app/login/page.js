@@ -32,9 +32,9 @@ export default function LoginPage() {
 				text={'RETURN'}
 			/>
 
-			<div className=' w-full h-full flex justify-center items-center'>
+			<div className='w-full h-full min-h-0 overflow-y-auto p-1 flex'>
 				<div
-					className={`w-fit md:min-w-[400px] max-w-[800px] h-fit bg-dark p-4 rounded-md outline outline-4 outline-darkAccent`}>
+					className={`m-auto w-fit md:min-w-[400px] max-w-[800px] h-fit bg-dark p-4 rounded-md outline outline-4 outline-darkAccent`}>
 					<h1 className={`text-6xl text-center font-sunny `}>LOGIN</h1>
 					<form
 						onSubmit={(e) => {

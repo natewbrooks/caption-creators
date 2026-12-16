@@ -1,7 +1,7 @@
 const SUBJECTS = [
 	'cat', 'dog', 'goat', 'goose', 'raccoon', 'parrot', 'penguin', 'hamster', 'monkey', 'seagull',
 	'duck', 'horse', 'cow', 'turtle', 'squirrel', 'llama', 'panda', 'pigeon', 'ferret', 'owl',
-	'baby', 'toddler', 'grandma', 'grandpa', 'dad', 'robot', 'mascot', 'teacher', 'chef', 'clown',
+	'fox', 'otter', 'bear', 'sloth', 'baby', 'toddler', 'grandma', 'dad', 'robot', 'mascot',
 ];
 const SITUATIONS = [
 	'dancing', 'singing', 'stealing food', 'vs mirror', 'vs vacuum', 'at the gym', 'in a costume',

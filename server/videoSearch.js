@@ -13,35 +13,55 @@ function toSeconds(duration = '') {
 	return hours * 3600 + minutes * 60 + Number(seconds);
 }
 
+const squash = (text = '') => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Returns how much of the prompt a video covers, from 0 to 1. The title counts most. */
+function getMatch(prompt, { title: fullTitle, tags = [], description }) {
+	// Hashtags often have nothing to do with the video, so they only count as tags
+	const title = fullTitle.replace(/#\S+/g, ' ');
+	const hashtags = fullTitle.match(/#\S+/g) ?? [];
+	const promptWords = [...new Set(toWords(prompt))];
+	if (promptWords.length === 0 || squash(title).includes(squash(prompt))) return 1;
+	const fields = [
+		[1, title],
+		[0.7, [...tags, ...hashtags].join(' ')],
+		[0.3, description],
+	].map(([weight, text]) => [weight, new Set(toWords(text)), squash(text)]);
+	const total = promptWords.reduce((sum, word) => {
+		// Longer words also match inside joined hashtags like `#goatwedding`
+		const field = fields.find(([, words, text]) => words.has(word) || (word.length > 3 && text.includes(word)));
+		return sum + (field?.[0] ?? 0);
+	}, 0);
+	return total / promptWords.length;
+}
+
+/** Most players type in English, so a title or voice in another language is a worse fit. */
+const isForeign = ({ title, defaultAudioLanguage = 'en' }) =>
+	!/^(en|zxx|und)/.test(defaultAudioLanguage) || (title.match(/[^\p{Script=Latin}\P{L}]/gu) ?? []).length > 3;
+
 /**
  * Ranks playable videos of up to a minute by how well they fit the prompt.
  * @param {string} prompt
- * @param {object[]} videos - `videos.list` items in the order YouTube ranked them
- * @returns {string[]} ids of the few best matches
+ * @param {object[][]} results - `videos.list` items of each search, in the order YouTube ranked them
+ * @returns {{id: string, match: number}[]} best fit first
  */
-function pickBestVideos(prompt, videos) {
-	const promptWords = [...new Set(toWords(prompt))];
-	const scored = videos
-		.map((video, index) => {
-			const { title, tags = [], description } = video.snippet;
-			const fields = [
-				[3, new Set(toWords(title))],
-				[2, new Set(toWords(tags.join(' ')))],
-				[1, new Set(toWords(description))],
-			];
-			const match = promptWords.reduce(
-				(sum, word) => sum + (fields.find(([, words]) => words.has(word))?.[0] ?? 0),
-				0
-			);
+function rankVideos(prompt, results) {
+	const ranked = new Map();
+	for (const videos of results) {
+		videos.forEach((video, index) => {
+			const seconds = toSeconds(video.contentDetails.duration);
+			if (seconds < 4 || seconds > MAX_SECONDS || video.status?.embeddable === false) return;
+			const match = getMatch(prompt, video.snippet);
+			const views = Number(video.statistics?.viewCount ?? 0);
 			const score =
-				match / (promptWords.length || 1) +
-				(1 - index / videos.length) +
-				Math.log10(1 + Number(video.statistics?.viewCount ?? 0)) / 10;
-			return { id: video.id, seconds: toSeconds(video.contentDetails.duration), embeddable: video.status?.embeddable, score };
-		})
-		.filter(({ seconds, embeddable }) => seconds > 0 && seconds <= MAX_SECONDS && embeddable !== false)
-		.sort((a, b) => b.score - a.score);
-	return scored.filter(({ score }) => score >= scored[0].score - 0.75).slice(0, 5).map(({ id }) => id);
+				match * 2 +
+				(1 - index / videos.length) * 0.7 +
+				Math.min(Math.log10(1 + views) / 7, 1) * 0.3 -
+				(isForeign(video.snippet) ? 0.6 : 0);
+			if (!(ranked.get(video.id)?.score >= score)) ranked.set(video.id, { id: video.id, match, score });
+		});
+	}
+	return [...ranked.values()].sort((a, b) => b.score - a.score);
 }
 
-module.exports = { pickBestVideos, toSeconds };
+module.exports = { rankVideos, toSeconds };

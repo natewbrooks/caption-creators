@@ -79,7 +79,7 @@ export default function Home() {
 				<div className={`flex items-center justify-center text-center`}>
 					<h1
 						data-text='Caption Creators'
-						className={`text-yellow-300 font-sunny leading-none text-[4rem] xs:text-[5rem] sm:text-[7rem] md:text-[8rem] xxl:text-[12rem]`}>
+						className={`text-yellow-300 font-sunny leading-none text-[5rem] md:text-[8rem] xxl:text-[12rem]`}>
 						Caption Creators
 					</h1>
 					{/* <MdVideoLibrary
@@ -88,7 +88,7 @@ export default function Home() {
 					/> */}
 				</div>
 				<span
-					className={`hidden md:block bg-dark outline outline-2  outline-darkAccent max-w-[240px] md:max-w-[520px] lg:max-w-[600px] px-4 py-1 rounded-md font-manga text-md text-[0.75rem] xs:text-[1.25rem] lg:text-[1.55rem] text-yellow-300 text-center whitespace-normal`}>
+					className={`mx-2 md:mx-0 bg-dark outline outline-2  outline-darkAccent max-w-[360px] md:max-w-[520px] lg:max-w-[600px] px-4 py-1 rounded-md font-manga text-md text-[1rem] md:text-[1.25rem] lg:text-[1.55rem] text-yellow-300 text-center whitespace-normal`}>
 					HOW TO PLAY:{' '}
 					<span className={`text-white`}>
 						SUBMIT KEYWORDS TO GENERATE A VIDEO. CAPTION YOUR RANDOMLY ASSIGNED VIDEO. PREVIEW OTHER
