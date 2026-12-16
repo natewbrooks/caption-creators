@@ -18,6 +18,7 @@ const TransitionComponent = ({
 	phaseIndex,
 	gamePhaseTimer,
 	timeLeftAtSubmit,
+	isSpectator,
 }) => {
 	const { socket, userToken } = useSocket();
 	const [prevPhaseKey, setPrevPhaseKey] = useState('');
@@ -46,8 +47,8 @@ const TransitionComponent = ({
 			setNextPhaseName(''); // Reset if phases are undefined
 		}
 
-		setClientFinished(usersFinished.includes(userToken) || false);
-	}, [phaseIndex, roundData, usersFinished, userToken]);
+		setClientFinished(isSpectator || usersFinished.includes(userToken));
+	}, [phaseIndex, roundData, usersFinished, userToken, isSpectator]);
 
 	console.log('ROUND DATA:', JSON.stringify(roundData));
 	console.log('NEXT PHASE NAME:', nextPhaseName);
@@ -74,7 +75,9 @@ const TransitionComponent = ({
 												{prevPhaseKey.toUpperCase()} SUBMITTED!
 											</h1>
 											<div
-												className={`w-full text-nowrap justify-center items-center flex space-x-1`}>
+												className={`w-full text-nowrap justify-center items-center space-x-1 ${
+													isSpectator ? 'hidden' : 'flex'
+												}`}>
 												<h1
 													data-text={`YOU HAD`}
 													className={`font-manga text-xl sm:text-2xl text-white`}>

@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { FaArrowRight } from 'react-icons/fa6';
 import AutoSizer from 'react-virtualized-auto-sizer';
-import ConfirmationModal from '../modules/ConfirmationModal';
 import KeywordLabel from '../modules/KeywordLabel';
 import VideoEmbed from '../modules/VideoEmbed';
 import { useSocket } from '@/app/contexts/SocketContext';
@@ -25,11 +24,14 @@ const CaptionComponent = ({
 	setCurrentVideoDisplayed,
 	currentUserDisplayed,
 }) => {
-	const [currentCaption, setCurrentCaption] = useState('');
-	const [showConfirmCaption, setShowConfirmCaption] = useState(false);
-	const [confirmedCaption, setConfirmedCaption] = useState(false);
-
 	const { socket, userToken } = useSocket();
+
+	// A reload brings back what was sent before
+	const sentCaption = gameData.rounds[roundIndex].phases[phaseIndex].userData.find(
+		(data) => data.userToken === userToken
+	)?.results.caption;
+	const [currentCaption, setCurrentCaption] = useState(sentCaption ?? '');
+	const [confirmedCaption, setConfirmedCaption] = useState(Boolean(sentCaption));
 
 	useEffect(() => {
 		if (roundData) {
@@ -47,41 +49,22 @@ const CaptionComponent = ({
 		if (gamePhaseTimer === 1 && currentCaption.trim() && !confirmedCaption) handleCaptionSubmit();
 	}, [gamePhaseTimer]);
 
-	const handleCaptionSubmit = () => {
-		if (socket) {
-			socket.emit('game_action', {
-				lobbyId: lobbyId,
-				userToken: userToken,
-				isFinished: true,
-				key: 'caption',
-				data: { caption: currentCaption },
-			});
-			setConfirmedCaption(true);
-			setShowConfirmCaption(false);
-			setTimeLeftAtSubmit(gamePhaseTimer);
-		} else {
-			console.error('Socket not available');
-		}
+	/** Sends the caption. With `isFinished` off, the others wait until it is edited. */
+	const handleCaptionSubmit = (isFinished = true) => {
+		if (!currentCaption.trim()) return;
+		socket.emit('game_action', {
+			lobbyId: lobbyId,
+			userToken: userToken,
+			isFinished,
+			key: 'caption',
+			data: { caption: currentCaption },
+		});
+		setConfirmedCaption(isFinished);
+		setTimeLeftAtSubmit(gamePhaseTimer);
 	};
 
 	return (
 		<>
-			{showConfirmCaption && (
-				<ConfirmationModal
-					onConfirm={() => {
-						if (currentCaption.length > 0) {
-							handleCaptionSubmit();
-						}
-					}}
-					onCancel={() => {
-						setShowConfirmCaption(false);
-					}}
-					confirmText='CONFIRM'
-					cancelText='CANCEL'
-					message='You will not be able to change it after this point.'
-					title='CONFIRM CAPTION'
-				/>
-			)}
 			<div className={`relative flex flex-col w-full h-full justify-between `}>
 				<KeywordLabel
 					roundData={roundData}
@@ -90,12 +73,13 @@ const CaptionComponent = ({
 				<VideoEmbed url={currentVideoDisplayed} />
 
 				{confirmedCaption ? (
-					<div className='relative top-2 w-full flex justify-center'>
-						<h1
-							data-text='WAITING FOR OTHERS TO CAPTION...'
-							className={`w-fit font-manga text-2xl text-green-300`}>
-							WAITING FOR OTHERS TO CAPTION...
-						</h1>
+					<div className='flex items-center justify-between space-x-4 w-full p-2 bg-dark rounded-b-md border-2 border-darkAccent font-manga text-2xl'>
+						<span className='w-full text-white break-words min-w-0'>{currentCaption}</span>
+						<button
+							onClick={() => handleCaptionSubmit(false)}
+							className='text-yellow-300 text-nowrap sm:hover:text-white active:scale-95'>
+							EDIT
+						</button>
 					</div>
 				) : (
 					<div
@@ -106,19 +90,13 @@ const CaptionComponent = ({
 							maxLength={64}
 							onChange={(e) => setCurrentCaption(e.target.value)}
 							onKeyDown={(e) => {
-								if (e.key === 'Enter' && currentCaption.length > 0) {
-									setShowConfirmCaption(true);
-								}
+								if (e.key === 'Enter') handleCaptionSubmit();
 							}}
 							placeholder='Enter caption for this video...'
 							className='border-l-2 border-y-2 border-dark focus:outline-none rounded-l-md font-manga text-white text-2xl text-center bg-darkAccent w-full p-2 md:p-3 placeholder:text-white/50'
 						/>
 						<div
-							onClick={() => {
-								if (currentCaption.length > 0) {
-									setShowConfirmCaption(true);
-								}
-							}}
+							onClick={() => handleCaptionSubmit()}
 							className={`bg-dark-300 rounded-l-md ${
 								currentCaption !== ''
 									? 'border-green-300 sm:hover:border-white sm:active:scale-95'

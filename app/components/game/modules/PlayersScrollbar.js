@@ -193,7 +193,6 @@ export default function PlayersScrollbar({
 					);
 					const hasClientSeenPlayersVideo =
 						seenVideos.has(videoAssignment?.video) && currentPhase === 'preview';
-					const isClientFinished = usersFinished.find((player) => player.userToken === userToken);
 
 					return (
 						<div
@@ -205,18 +204,18 @@ export default function PlayersScrollbar({
 									: ''
 							}  transition-colors duration-300 ease-in-out transform inline-flex flex-none flex-col justify-center items-center pt-2 px-6 md:px-8`}
 							onClick={() => {
-								if (currentPhase === 'vote' || (currentPhase === 'preview' && isClientFinished)) {
+								if (currentPhase === 'vote' || currentPhase === 'preview') {
 									setCurrentUserDisplayed(player.userToken);
 									updateIndicatorPosition();
 								}
 							}}>
-							<div className={`flex flex-col items-center `}>
+							<div className={`flex flex-col items-center ${player.away ? 'opacity-40' : ''}`}>
 								{player.avatar ? (
 									<div className={`relative`}>
 										<Image
 											src={player.avatar}
 											className={`outline outline-2 rounded-full transition-all ease-in-out delay-100 duration-500 ${
-												currentPhase === 'vote' ? 'cursor-pointer' : `cursor-default`
+												['vote', 'preview'].includes(currentPhase) ? 'cursor-pointer' : `cursor-default`
 											}  ${
 												currentUserDisplayed === player.userToken &&
 												(currentPhase === 'vote' || currentPhase === 'preview')
@@ -295,7 +294,7 @@ export default function PlayersScrollbar({
 										)}
 									</div>
 								)}
-								<h1 className='font-manga text-xl md:text-2xl'>{player.name}</h1>
+								<h1 className='font-manga text-xl md:text-2xl'>{player.away ? 'AWAY' : player.name}</h1>
 								{isMe && (
 									<h1 className='absolute -top-[2px] z-50 left-[4px] font-manga text-yellow-300 text-xs sm:text-lg'>
 										YOU

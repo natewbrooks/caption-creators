@@ -5,8 +5,8 @@ const { hashPassword, usernameError, verifyPassword } = require('../server/accou
 
 const io = { to: () => ({ emit: () => {} }) };
 
-/** Plays a one-round game with the given ballots and returns what it saved and the manager. */
-function play(ballots) {
+/** Plays a game with the given ballots and returns what it saved and the manager. */
+function play(ballots, { gameMode = 'Development', spectator, beforeVote } = {}) {
 	const saved = [];
 	const tokens = Object.keys(ballots);
 	const game = new GameManager({
@@ -14,16 +14,18 @@ function play(ballots) {
 		io,
 		players: tokens.map((userToken) => ({ userToken })),
 		hostUserToken: tokens[0],
-		gameMode: 'Development',
+		gameMode,
 		saveScores: (finalScores) => saved.push(finalScores),
 	});
 	game.startNewGame();
 	while (game.gameActive) {
 		const { key } = game.phaseData;
 		if (key === 'vote') {
+			beforeVote?.(game);
+			if (spectator) game.handleSpectatorVote('spectator', spectator);
 			tokens.forEach((token) => game.handlePlayerAction(key, token, true, { vote: ballots[token] }));
 		} else {
-			game.game.rounds[0].phases[game.currentPhaseIndex].stopPhase();
+			game.game.rounds[game.currentRoundIndex].phases[game.currentPhaseIndex].stopPhase();
 		}
 	}
 	return { saved, game };
@@ -61,4 +63,54 @@ test('verifies password hashes', async () => {
 	const stored = await hashPassword('correct horse');
 	assert.ok(await verifyPassword('correct horse', stored));
 	assert.ok(!(await verifyPassword('wrong horse', stored)));
+});
+
+const bonuses = (game, token, round = 0) =>
+	Object.keys(game.gameData.rounds[round].scores[token].bonuses).filter((key) => key !== 'total');
+
+test('awards bonuses', () => {
+	const ballots = { a: { b: 4, c: 1 }, b: { a: 5 }, c: { a: 2, b: 3 } };
+	const { game } = play(ballots, {
+		beforeVote: ({ roundData }) => {
+			roundData.phases.find(({ key }) => key === 'caption').firstFinished = 'c';
+			const video = roundData.videoAssignments.find(({ userToken }) => userToken === 'a');
+			Object.assign(video, { prompterUserToken: 'c' });
+		},
+	});
+	assert.deepStrictEqual(bonuses(game, 'a'), [
+		'selfless', 'majority', 'diversity', 'superfan', 'generous', 'winner',
+	]);
+	assert.deepStrictEqual(bonuses(game, 'c'), ['selfless', 'generous', 'quickDraw', 'matchmaker']);
+});
+
+test('rewards streaks and comebacks', () => {
+	let round = 0;
+	const ballots = { a: { b: 5 }, b: { a: 5 }, c: { a: 5 } };
+	const { game } = play(ballots, {
+		gameMode: 'Standard',
+		beforeVote: () => {
+			if (++round === 3) Object.assign(ballots, { a: { c: 5 }, b: { c: 5 }, c: {} });
+		},
+	});
+	assert.ok(bonuses(game, 'a', 1).includes('consistency'));
+	assert.ok(bonuses(game, 'c', 2).includes('comeback'));
+	assert.ok(!bonuses(game, 'a', 0).includes('comeback'));
+});
+
+test('counts spectator votes', () => {
+	const votes = (spectator) =>
+		play({ a: {}, b: {} }, { spectator }).game.gameData.rounds[0].scores.a.votesReceived;
+	assert.strictEqual(votes({ a: 3 }), 3);
+	assert.strictEqual(votes({ a: 6 }), 0);
+});
+
+test('does not wait for players who are away', () => {
+	const { game } = play({ a: { b: 5 }, b: { a: 5 } });
+	game.players[1].idle = true;
+	game.startNewGame();
+	while (game.phaseData.key !== 'prompt') game.game.rounds[0].phases[game.currentPhaseIndex].stopPhase();
+	game.handlePlayerAction('prompt', 'a', true, { prompt: 'cat', videoURL: 'x' });
+	assert.notStrictEqual(game.phaseData.key, 'prompt');
+	assert.strictEqual(game.roundData.videoAssignments[0].video, 'x');
+	game.stop();
 });

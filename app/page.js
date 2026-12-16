@@ -24,10 +24,15 @@ export default function Home() {
 			router.push(`/lobby/${lobbyId}`);
 		});
 
+		socket.on('lobby_joined', ({ lobbyId, inGame }) => {
+			router.push(`/${inGame ? 'game' : 'lobby'}/${lobbyId}`);
+		});
+
 		// Cleanup listeners on component unmount
 		return () => {
 			socket.off('error_joining', setError);
 			socket.off('lobby_created');
+			socket.off('lobby_joined');
 		};
 	}, []);
 
@@ -46,10 +51,6 @@ export default function Home() {
 				lobbyId,
 				playerName: currentUser?.username || 'Anonymous',
 				userToken: userToken,
-			});
-
-			socket.on('lobby_joined', () => {
-				router.push(`/lobby/${lobbyId}`);
 			});
 		}
 	};

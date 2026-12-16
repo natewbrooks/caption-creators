@@ -18,7 +18,6 @@ import gameModesData from '@/server/game/gameModes.json';
 
 function PlayerRow({ index, style, data }) {
 	const player = data.players[index];
-	const isDisconnecting = data.disconnectingUsers[player.userToken] !== undefined;
 	const isHost = player.userToken === data.hostUserToken;
 	const isCurrentUser = player.userToken === data.userToken;
 	const editingName = data.editingName;
@@ -38,14 +37,12 @@ function PlayerRow({ index, style, data }) {
 			className={`py-2 ${
 				index % 2 === 0 ? 'bg-darkAccent' : 'bg-dark'
 			} relative w-full font-manga text-3xl flex space-x-2 justify-center text-center items-center rounded-md`}>
-			{isDisconnecting && (
-				<div className={`h-fit absolute right-4 items-center justify-center flex -space-x-1`}>
-					<LuUnplug
-						size={18}
-						className={`relative bottom-[0.15rem] h-full text-red-300`}
-					/>
-					<span className={`w-[50px] h-fit`}>{data.disconnectingUsers[player.userToken]}s</span>
-				</div>
+			{player.away && (
+				<LuUnplug
+					size={18}
+					title='Away'
+					className='absolute right-4 text-red-300'
+				/>
 			)}
 			<div className={`relative w-fit flex justify-center items-center `}>
 				<div
@@ -124,6 +121,20 @@ function PlayerRow({ index, style, data }) {
 		</li>
 	);
 }
+
+/** A setting only the host sees. */
+const LobbyToggle = ({ label, checked = false, onChange }) => (
+	<label className='flex items-center space-x-2 cursor-pointer text-white'>
+		<input
+			type='checkbox'
+			checked={checked}
+			onChange={onChange}
+			className='w-4 h-4 accent-green-300'
+		/>
+		<span>{label}</span>
+	</label>
+);
+
 export default function LobbyPage() {
 	const { id: lobbyId } = useParams();
 	const [players, setPlayers] = useState([]);
@@ -131,7 +142,8 @@ export default function LobbyPage() {
 	const { socket, userToken } = useSocket();
 	const [editingName, setEditingName] = useState(false);
 	const [showLinkCopied, setShowLinkCopied] = useState(false);
-	const [disconnectingUsers, setDisconnectingUsers] = useState({});
+	const [spectators, setSpectators] = useState([]);
+	const [settings, setSettings] = useState({});
 	const [hostUserToken, setHostUserToken] = useState(null);
 	const [selectedMode, setSelectedMode] = useState('Standard');
 	const [avatars, setAvatars] = useState([]);
@@ -164,38 +176,52 @@ export default function LobbyPage() {
 	}, []);
 
 	useEffect(() => {
-		const fetchLobby = () => socket.emit('fetch_lobby_details', { lobbyId });
+		// Takes back this player's seat first, if they had one
+		const fetchLobby = () => {
+			socket.emit('restore_session', { lobbyId, userToken });
+			socket.emit('fetch_lobby_details', { lobbyId });
+		};
+		const openGame = () => router.replace(`/game/${lobbyId}`);
 		if (lobbyId && socket) {
-			fetchLobby();
+			if (socket.connected) fetchLobby();
 			socket.on('connect', fetchLobby);
 			socket.on('error_fetching_lobby_details', setLobbyError);
 			socket.on('error_joining', setLobbyError);
-			socket.on('lobby_details', ({ members, hostUserToken, gameMode, avatars, takenAvatars }) => {
+			socket.on('lobby_details', (lobby) => {
+				const isMe = (player) => player.userToken === userToken;
 				// Opened from a shared link, or the seat was lost while offline
-				if (!members.some((player) => player.userToken === userToken)) {
+				if (![...lobby.members, ...lobby.spectators].some(isMe)) {
 					socket.emit('join_lobby', { lobbyId, playerName: 'Anonymous', userToken });
+				} else if (lobby.inGame) {
+					openGame();
 				}
-				setPlayers(members);
-				setHostUserToken(hostUserToken);
-				setSelectedMode(gameMode); // Set the game mode
-				setTakenAvatars(takenAvatars);
-				setAvatars(avatars);
+				setPlayers(lobby.members);
+				setSpectators(lobby.spectators);
+				setSettings(lobby.settings);
+				setHostUserToken(lobby.hostUserToken);
+				setSelectedMode(lobby.gameMode); // Set the game mode
+				setTakenAvatars(lobby.takenAvatars);
+				setAvatars(lobby.avatars);
 
-				let playerAvatar = members.find((player) => player.userToken === userToken)?.avatar || '';
+				const playerAvatar = lobby.members.find(isMe)?.avatar;
 				if (playerAvatar) {
 					setCurrentAvatar(playerAvatar);
+					setShowEntryPrompt(false); // Back from a break or a game
 				}
 			});
 
-			socket.on('update_lobby', ({ members, hostUserToken, gameMode, takenAvatars }) => {
+			socket.on('update_lobby', ({ members, spectators, settings, hostUserToken, gameMode, takenAvatars }) => {
 				setPlayers(members);
+				setSpectators(spectators);
+				setSettings(settings);
 				setHostUserToken(hostUserToken);
 				setSelectedMode(gameMode); // Update the game mode
 				setTakenAvatars(takenAvatars);
 			});
 
-			socket.on('lobby_joined', ({ lobbyId, gameMode }) => {
+			socket.on('lobby_joined', ({ gameMode, inGame }) => {
 				setSelectedMode(gameMode); // Set the game mode when a new player joins
+				if (inGame) openGame();
 			});
 		}
 
@@ -225,50 +251,6 @@ export default function LobbyPage() {
 			};
 		}
 	}, []);
-
-	useEffect(() => {
-		if (socket) {
-			let intervalIds = {}; // To store interval IDs for clearing them later
-
-			socket.on('disconnectTimerStarted', ({ userToken, duration }) => {
-				clearInterval(intervalIds[userToken]); // Clear existing interval if any
-
-				// Immediately set the initial duration
-				setDisconnectingUsers((prev) => ({ ...prev, [userToken]: duration }));
-
-				// Start a new countdown interval for this user
-				intervalIds[userToken] = setInterval(() => {
-					setDisconnectingUsers((prev) => {
-						const currentTime = prev[userToken];
-						if (currentTime <= 1) {
-							clearInterval(intervalIds[userToken]); // Stop the interval
-							const { [userToken]: _, ...rest } = prev; // Remove this userToken from the state
-							return rest;
-						}
-						return { ...prev, [userToken]: currentTime - 1 }; // Decrement the timer
-					});
-				}, 1000);
-
-				setTimeout(() => {
-					clearInterval(intervalIds[userToken]);
-				}, duration * 1000);
-			});
-
-			socket.on('disconnectTimerEnded', (userToken) => {
-				clearInterval(intervalIds[userToken]); // Clear the interval when the timer ends
-				setDisconnectingUsers((prev) => {
-					const { [userToken]: _, ...rest } = prev;
-					return rest; // Remove the userToken from state
-				});
-			});
-
-			return () => {
-				Object.values(intervalIds).forEach(clearInterval);
-				socket.off('disconnectTimerStarted');
-				socket.off('disconnectTimerEnded');
-			};
-		}
-	}, [socket, userToken]);
 
 	const handlePlayerNameSubmit = useCallback(() => {
 		if (playerName.trim()) {
@@ -309,7 +291,7 @@ export default function LobbyPage() {
 	const handleGameModeSelect = (newGameMode) => {
 		setSelectedMode(newGameMode); // Update local state immediately for responsiveness
 		if (hostUserToken === userToken) {
-			socket.emit('set_game_mode', { lobbyId, gameMode: newGameMode }, (response) => {
+			socket.emit('set_game_mode', { lobbyId, userToken, gameMode: newGameMode }, (response) => {
 				// Handle acknowledgment or error
 				if (!response.success) {
 					console.error('Failed to set game mode:', response.message);
@@ -317,6 +299,12 @@ export default function LobbyPage() {
 				}
 			});
 		}
+	};
+
+	const toggleSetting = (key) => {
+		const newSettings = { ...settings, [key]: !settings[key] };
+		setSettings(newSettings); // Responds right away, the server then confirms
+		socket.emit('update_settings', { lobbyId, userToken, settings: newSettings });
 	};
 
 	const handleAvatarSelect = (avatarSrc) => {
@@ -449,7 +437,7 @@ export default function LobbyPage() {
 				</div>
 			</div>
 
-			{!showEntryPrompt ? (
+			{!showEntryPrompt || spectators.some((s) => s.userToken === userToken) ? (
 				<>
 					<div
 						className={`flex flex-col w-full max-w-[600px] max-h-[800px] h-full p-2 bg-dark rounded-md outline outline-2 outline-darkAccent`}>
@@ -464,7 +452,6 @@ export default function LobbyPage() {
 											itemSize={84}
 											itemData={{
 												players,
-												disconnectingUsers,
 												hostUserToken,
 												editingName,
 												setPlayerName,
@@ -481,6 +468,22 @@ export default function LobbyPage() {
 								)}
 							</AutoSizer>
 						</div>
+						{userToken === hostUserToken && (
+							<div className='flex justify-center flex-wrap gap-x-6 pb-2 font-manga text-lg md:text-xl'>
+								<LobbyToggle
+									label='SPECTATORS'
+									checked={settings.spectators}
+									onChange={() => toggleSetting('spectators')}
+								/>
+								{settings.spectators && (
+									<LobbyToggle
+										label='SPECTATORS CAN VOTE'
+										checked={settings.spectatorVotes}
+										onChange={() => toggleSetting('spectatorVotes')}
+									/>
+								)}
+							</div>
+						)}
 						<div className={`z-20`}>
 							{userToken === hostUserToken ? (
 								<div

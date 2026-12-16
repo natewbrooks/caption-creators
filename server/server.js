@@ -12,6 +12,11 @@ const { addScore, getSessionUser } = require('./accounts');
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const nanoid = customAlphabet(alphabet, 4);
 
+const IDLE_AFTER = 10 * 1000; // Then the others stop waiting for a player who is away
+const SEAT_HELD_FOR = 15 * 60 * 1000;
+const MAX_PLAYERS = 9;
+const MAX_SPECTATORS = 20;
+
 const port = process.env.PORT || 3000;
 const dev = process.env.NODE_ENV !== 'production';
 const app = next({ dev });
@@ -48,9 +53,13 @@ app.prepare().then(() => {
 				}
 			});
 		// `userToken` is visible to the whole lobby, so only accept it from the socket in that seat
-		const onPlayer = (event, handler) =>
+		const onSeat = (event, handler) =>
 			on(event, (data) => {
-				if (findPlayerInLobby(data.lobbyId, data.userToken)?.id === socket.id) handler(data);
+				if (findSeat(data.lobbyId, data.userToken)?.id === socket.id) handler(data);
+			});
+		const onPlayer = (event, handler) =>
+			onSeat(event, (data) => {
+				if (findPlayerInLobby(data.lobbyId, data.userToken)) handler(data);
 			});
 
 		on('create_lobby', (data) => createLobby(socket, data, io));
@@ -60,20 +69,24 @@ app.prepare().then(() => {
 		onPlayer('update_player_name', (data) =>
 			updatePlayerName(data.lobbyId, data.userToken, data.socket, data.playerName, io)
 		);
-		on('set_game_mode', (data) => setGameMode(socket, data, io));
+		onPlayer('set_game_mode', (data) => setGameMode(socket, data, io));
+		onPlayer('update_settings', (data) => updateSettings(data, io));
 		on('fetch_lobby_details', (data) => fetchLobbyDetails(socket, data, io));
 		onPlayer('avatar_selected', (data) => avatarSelected(socket, data, io));
 
-		onPlayer('game_page_loaded', (data) => handleGamePageLoaded(socket, data, io));
+		onSeat('game_page_loaded', (data) => handleGamePageLoaded(socket, data, io));
 		// Create new GameManager object for new game and hash it with lobbyID as key
 		onPlayer('start_game', (data) => startGame(data, io));
 		// Generalized socket connection with standardized data format to delegate to lobbyID's active GameManager
-		onPlayer('game_action', (data) => {
+		onSeat('game_action', (data) => {
 			handleGameAction(socket, data);
 		});
 
-		on('disconnect', () => disconnect(socket, io));
-		on('restore_session', (userToken) => restoreSession(socket, userToken, io));
+		on('disconnect', () => stepAway(socket, io));
+		on('step_away', () => stepAway(socket, io));
+		on('restore_session', (data) => restoreSession(socket, data, io));
+		// Lets a phone that was asleep find out whether its connection survived
+		socket.on('still_connected', (reply) => typeof reply === 'function' && reply());
 	});
 
 	server.listen(port, () => console.log(`> Ready on http://localhost:${port}`));
@@ -81,49 +94,38 @@ app.prepare().then(() => {
 
 function handleGamePageLoaded(socket, { lobbyId, userToken }, io) {
 	const lobby = lobbies[lobbyId];
-	const game = activeGames[lobbyId];
-	// If lobby exists and game doesn't already exist
-	if (lobby && !game) {
-		const user = lobby.members.find((member) => member.userToken === userToken);
-		io.to(lobbyId).emit('users_loaded_game_page', lobby.gamePageLoaded);
-
-		// Send signal to /lobby/${lobbyId} to move pages if a player missed the first signal
-		io.to(lobbyId).emit('navigate_to_game', {
-			path: `/game/${lobbyId}`,
-		});
-
-		if (!user || lobby.gamePageLoaded.includes(userToken)) {
-			io.to(lobbyId).emit('game_page_loaded_error', 'Provided user is not in lobby: ' + lobbyId);
-			return;
-		}
-
-		lobby.gamePageLoaded.push(userToken);
-		// If all players have loaded the game page
-		if (lobby.gamePageLoaded.length === lobby.members.length) {
-			// Start a countdown before initializing the game
-			// let countdown = 3;
-			// const countdownInterval = setInterval(() => {
-			// 	io.to(lobbyId).emit('game_start_countdown', countdown);
-			// 	countdown--;
-			// 	if (countdown < 0) {
-			// 		clearInterval(countdownInterval);
-			const gameManager = new GameManager({
-				lobbyId: lobbyId,
-				io: io,
-				players: lobby.members,
-				hostUserToken: lobby.hostUserToken,
-				gameMode: lobby.gameMode,
-				saveScores: (finalScores) => saveScores(lobby.members, finalScores, io),
-			});
-			activeGames[lobbyId] = gameManager;
-			gameManager.startNewGame();
-			// 	}
-			// }, 1000);
-		}
-	} else {
-		socket.emit('game_page_loaded_error', 'Lobby does not exist');
+	if (activeGames[lobbyId]) return;
+	if (!lobby.starting) {
+		// The party went back to the lobby while this player was away
+		socket.emit('navigate_to_lobby', { path: `/lobby/${lobbyId}` });
 		return;
 	}
+
+	if (findPlayerInLobby(lobbyId, userToken) && !lobby.gamePageLoaded.includes(userToken)) {
+		lobby.gamePageLoaded.push(userToken);
+	}
+	io.to(lobbyId).emit('users_loaded_game_page', lobby.gamePageLoaded);
+	// Send signal to /lobby/${lobbyId} to move pages if a player missed the first signal
+	io.to(lobbyId).emit('navigate_to_game', { path: `/game/${lobbyId}` });
+	startWhenLoaded(lobbyId, io);
+}
+
+/** Starts the game once every player who is around has loaded the game page. */
+function startWhenLoaded(lobbyId, io) {
+	const lobby = lobbies[lobbyId];
+	if (!lobby?.starting || lobby.gamePageLoaded.length === 0) return;
+	if (lobby.members.some((m) => !m.idle && !lobby.gamePageLoaded.includes(m.userToken))) return;
+
+	lobby.starting = false;
+	activeGames[lobbyId] = new GameManager({
+		lobbyId: lobbyId,
+		io: io,
+		players: lobby.members,
+		hostUserToken: lobby.hostUserToken,
+		gameMode: lobby.gameMode,
+		saveScores: (finalScores) => saveScores(lobby.members, finalScores, io),
+	});
+	activeGames[lobbyId].startNewGame();
 }
 
 /** Adds final scores to the accounts behind each seat. An account in several seats gets its best score once. */
@@ -140,26 +142,77 @@ function saveScores(players, finalScores, io) {
 	});
 }
 
-/** Gives a seat back to a player who reloaded or reconnected. */
-function restoreSession(socket, userToken, io) {
-	const lobbyId = findLobbyId(userToken);
+/**
+ * Gives a seat back to whoever held it, also in a new tab or after leaving a running game.
+ * @returns {boolean} whether this browser has a seat in the lobby
+ */
+function restoreSession(socket, { lobbyId, userToken }, io) {
+	const lobby = lobbies[lobbyId];
+	const seat = findSeat(lobbyId, userToken);
 	const { secret } = socket.handshake.auth;
-	if (!secret || lobbies[lobbyId]?.secrets[userToken] !== secret) return;
+	if (!seat || !secret || lobby.secrets[userToken] !== secret) return false;
 
-	// This ensures the user's socket is subscribed to the lobby's room again
+	const otherTab = seat.id !== socket.id && io.sockets.sockets.get(seat.id);
+	if (otherTab) {
+		otherTab.leave(lobbyId);
+		otherTab.emit('seat_moved');
+	}
+
+	Object.assign(seat, { id: socket.id, away: null, idle: false, left: false });
+	// Whoever made the lobby hosts it again after a break
+	if (userToken === lobby.creator) lobby.hostUserToken = userToken;
 	socket.join(lobbyId);
-	updateUserSocketId(lobbyId, userToken, socket.id, io);
-	io.to(lobbyId).emit('disconnectTimerEnded', userToken);
+	updateLobby(lobbyId, io);
 	activeGames[lobbyId]?.resync(socket);
+	return true;
 }
 
-/** Holds the seat for 10 seconds, so a reload or a dropped connection does not end the game. */
-function disconnect(socket, io) {
-	const userToken = findUserToken(socket.id);
-	if (!userToken) return;
-	io.to(findLobbyId(userToken)).emit('disconnectTimerStarted', { userToken, duration: 10 });
-	// A restored seat has a new socket id, so this only removes players who stayed away
-	setTimeout(() => leaveLobby(socket, io), 10000);
+/** Holds the seats of someone who closed the page, lost the connection, or switched apps. */
+function stepAway(socket, io) {
+	findSeats(socket).forEach(([lobbyId, seat]) => {
+		const since = Date.now();
+		seat.away = since;
+		updateLobby(lobbyId, io);
+
+		const whenStillAway = (delay, callback) =>
+			setTimeout(() => {
+				if (seat.away === since && findSeat(lobbyId, seat.userToken) === seat) callback();
+			}, delay).unref();
+		whenStillAway(IDLE_AFTER, () => stopWaitingFor(lobbyId, seat, io));
+		whenStillAway(SEAT_HELD_FOR, () => removeSeat(lobbyId, seat, io));
+	});
+}
+
+/** Lets the others go on without a player, who can still come back. */
+function stopWaitingFor(lobbyId, seat, io) {
+	seat.idle = true;
+	updateHost(lobbies[lobbyId]);
+	updateLobby(lobbyId, io);
+	startWhenLoaded(lobbyId, io);
+	activeGames[lobbyId]?.skipIfDone();
+}
+
+/** Passes the host role on when the host is gone. */
+function updateHost(lobby) {
+	const isHost = ({ userToken }) => userToken === lobby.hostUserToken;
+	if (lobby.members.some((member) => isHost(member) && !member.idle)) return;
+	const next =
+		lobby.members.find((member) => !member.idle) ?? lobby.members.find(isHost) ?? lobby.members[0];
+	lobby.hostUserToken = next.userToken;
+}
+
+/** Returns the seat of a player or a spectator. */
+function findSeat(lobbyId, userToken) {
+	const lobby = lobbies[lobbyId];
+	if (!lobby) return undefined;
+	return [...lobby.members, ...lobby.spectators].find((seat) => seat.userToken === userToken);
+}
+
+/** Returns the lobby ID and seat of every seat a connection holds. */
+function findSeats(socket) {
+	return Object.entries(lobbies).flatMap(([lobbyId, { members, spectators }]) =>
+		[...members, ...spectators].filter(({ id }) => id === socket.id).map((seat) => [lobbyId, seat])
+	);
 }
 
 // Searches for a player in a lobby using their user token and returns the player object or null if not found.
@@ -170,30 +223,6 @@ function findPlayerInLobby(lobbyId, userToken) {
 	return player || null; // Return the found player or null if not found.
 }
 
-// Searches for a corresponding userToken given a socketId
-function findUserToken(socketId) {
-	for (const lobbyId in lobbies) {
-		const lobby = lobbies[lobbyId];
-		const member = lobby.members.find((member) => member.id === socketId);
-		if (member) {
-			return member.userToken;
-		}
-	}
-	return null; // Return null if the user token is not found for the provided socket ID.
-}
-
-// Searches for a lobbyId of a given userToken
-function findLobbyId(userToken) {
-	for (const lobbyId in lobbies) {
-		const lobby = lobbies[lobbyId];
-		const member = lobby.members.find((member) => member.userToken === userToken);
-		if (member) {
-			return lobbyId;
-		}
-	}
-	return null; // Return null if the user token is not found in any lobby.
-}
-
 const isUserToken = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value);
 
 const cleanName = (name) => String(name).slice(0, 12);
@@ -201,6 +230,7 @@ const cleanName = (name) => String(name).slice(0, 12);
 // Creates a new lobby with a unique ID and adds the host as the first member.
 function createLobby(socket, { hostUserToken, playerName }, io) {
 	if (!isUserToken(hostUserToken)) return;
+	leaveLobby(socket, io);
 
 	/* Generate unique lobby ID with 4 digits (no underscores or hyphens), 62! possible combinations */
 	let lobbyId = nanoid();
@@ -217,17 +247,20 @@ function createLobby(socket, { hostUserToken, playerName }, io) {
 
 		lobbies[lobbyId] = {
 			hostUserToken: hostUserToken, // Store the host's user token.
+			creator: hostUserToken,
 			gameMode: 'Standard',
+			settings: { spectators: true, spectatorVotes: false },
+			starting: false, // Whether players are loading the game page
 			gamePageLoaded: [], // Store array of players who have successfully loaded game page
 			members: [
 				{
 					id: socket.id,
 					name: cleanName(playerName),
-					isHost: true,
 					userToken: hostUserToken,
 					avatar: null,
 				},
 			],
+			spectators: [], // People who joined during a game
 			avatars: range,
 			takenAvatars: {},
 			secrets: { [hostUserToken]: socket.handshake.auth.secret }, // Never sent to clients
@@ -248,20 +281,39 @@ function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
 		return;
 	}
 
-	// One seat per connection
-	const existingPlayer =
-		findPlayerInLobby(lobbyId, userToken) || lobby.members.some(({ id }) => id === socket.id);
-	if (existingPlayer) {
-		socket.emit('lobby_joined', { lobbyId, gameMode: lobby.gameMode }); // If player already in lobby, notify them.
+	const joined = () =>
+		socket.emit('lobby_joined', {
+			lobbyId,
+			gameMode: lobby.gameMode,
+			inGame: isInGame(lobbyId),
+		});
+
+	// Already has a seat here, for example after typing the code again
+	if (findSeat(lobbyId, userToken)) {
+		if (restoreSession(socket, { lobbyId, userToken }, io)) joined();
 		return;
 	}
+
+	leaveLobby(socket, io); // One seat per connection
 
 	if (activeGames[lobbyId]) {
-		socket.emit('error_joining', 'This lobby is already in a game! You cannot join at this time.');
+		if (!lobby.settings.spectators) {
+			socket.emit('error_joining', 'Game in progress.');
+			return;
+		}
+		if (lobby.spectators.length >= MAX_SPECTATORS) {
+			socket.emit('error_joining', 'Lobby is full.');
+			return;
+		}
+		lobby.secrets[userToken] = socket.handshake.auth.secret;
+		lobby.spectators.push({ id: socket.id, name: cleanName(playerName), userToken, avatar: null });
+		socket.join(lobbyId);
+		updateLobby(lobbyId, io);
+		joined();
 		return;
 	}
 
-	if (lobby.members.length >= 9) {
+	if (lobby.members.length >= MAX_PLAYERS) {
 		socket.emit('error_joining', 'Lobby is full.'); // Inform the player if the lobby is full.
 		return;
 	}
@@ -277,7 +329,7 @@ function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
 
 	socket.join(lobbyId); // Add the player's socket to the lobby room.
 	updateLobby(lobbyId, io); // Update all clients with the new lobby details.
-	socket.emit('lobby_joined', { lobbyId, gameMode: lobby.gameMode }); // Notify the player that they have joined the lobby.
+	joined(); // Notify the player that they have joined the lobby.
 }
 
 function addLobbyMember(socket, { lobbyId, name, userToken, avatar }) {
@@ -287,7 +339,6 @@ function addLobbyMember(socket, { lobbyId, name, userToken, avatar }) {
 		lobby.members.push({
 			id: socket.id,
 			name: name,
-			isHost: userToken === lobby.hostUserToken,
 			userToken: userToken,
 			avatar: avatar || null,
 		});
@@ -309,13 +360,36 @@ function bringPartyToLobby(socket, { lobbyId, userToken }, io) {
 				path: `/lobby/${lobbyId}`,
 			});
 
-			lobby.gamePageLoaded = [];
 			activeGames[lobbyId].stop();
 			delete activeGames[lobbyId];
+			dropPlayersWhoLeft(lobby);
+			// Spectators can play the next game
+			lobby.members.push(
+				...lobby.spectators.splice(0, MAX_PLAYERS - lobby.members.length)
+			);
+			updateLobby(lobbyId, io);
 		}
 	}
 	return null; // Return null if the lobby is not found
 }
+
+/** Frees the seats that were only held in case those players came back to the same game. */
+function dropPlayersWhoLeft(lobby) {
+	lobby.members
+		.filter(({ left }) => left)
+		.forEach((member) => {
+			lobby.members.splice(lobby.members.indexOf(member), 1);
+			freeAvatar(lobby, member);
+		});
+}
+
+function freeAvatar(lobby, { userToken }) {
+	Object.keys(lobby.takenAvatars).forEach((avatar) => {
+		if (lobby.takenAvatars[avatar] === userToken) delete lobby.takenAvatars[avatar];
+	});
+}
+
+const isInGame = (lobbyId) => Boolean(activeGames[lobbyId] || lobbies[lobbyId]?.starting);
 
 // Sends updated lobby details to all clients in the lobby.
 function updateLobby(lobbyId, io) {
@@ -324,6 +398,8 @@ function updateLobby(lobbyId, io) {
 	if (!lobby) return; // Do nothing if the lobby doesn't exist.
 	io.to(lobbyId).emit('update_lobby', {
 		members: lobby.members,
+		spectators: lobby.spectators,
+		settings: lobby.settings,
 		hostUserToken: lobby.hostUserToken,
 		gameMode: lobby.gameMode,
 		takenAvatars: lobby.takenAvatars,
@@ -333,52 +409,51 @@ function updateLobby(lobbyId, io) {
 	game.gameData.hostUserToken = lobby.hostUserToken;
 }
 
-// Handles a player leaving a lobby, including deleting the lobby if it becomes empty, and reassigning the host.
+/** Handles someone leaving on purpose. During a game their seat stays, so they can come back to it. */
 function leaveLobby(socket, io) {
-	Object.keys(lobbies).forEach((lobbyId) => {
+	findSeats(socket).forEach(([lobbyId, seat]) => {
 		const lobby = lobbies[lobbyId];
-		const index = lobby.members.findIndex((member) => member.id === socket.id);
-		if (index !== -1) {
-			const disconnectedMember = lobby.members.splice(index, 1)[0]; // Remove the player from the lobby.
+		socket.leave(lobbyId);
 
-			// Free up disconnected users avatar
-			Object.entries(lobby.takenAvatars).forEach(([key, value]) => {
-				if (value === disconnectedMember.userToken) {
-					delete lobby.takenAvatars[key];
-				}
-			});
-
-			// To remove disconnected user from players who have game rendered (so other players don't have the waiting to load screen)
-			lobby.gamePageLoaded = lobby.gamePageLoaded.filter(
-				(userToken) => userToken !== disconnectedMember.userToken
-			);
-
-			if (lobby.members.length === 0) {
-				delete lobbies[lobbyId]; // Delete the lobby if it's empty.
-				if (activeGames[lobbyId]) {
-					activeGames[lobbyId].stop();
-					delete activeGames[lobbyId];
-				}
-			} else {
-				// Check if the disconnected player was the host
-				if (disconnectedMember.isHost) {
-					// Select a random member to be the new host
-					const newHostIndex = Math.floor(Math.random() * lobby.members.length);
-					lobby.members[newHostIndex].isHost = true;
-					lobby.hostUserToken = lobby.members[newHostIndex].userToken;
-				}
-				activeGames[lobbyId]?.removePlayer(disconnectedMember.userToken);
-			}
-
-			updateLobby(lobbyId, io); // Update all clients with the new lobby details.
+		const othersArePlaying = lobby.members.some((member) => member !== seat && !member.left);
+		if (activeGames[lobbyId]?.gameActive && lobby.members.includes(seat) && othersArePlaying) {
+			seat.left = true;
+			seat.away = Date.now();
+			stopWaitingFor(lobbyId, seat, io);
+		} else {
+			removeSeat(lobbyId, seat, io);
 		}
 	});
+}
+
+/** Frees a seat for good. Deletes the lobby with its last player. */
+function removeSeat(lobbyId, seat, io) {
+	const lobby = lobbies[lobbyId];
+	const seats = lobby.members.includes(seat) ? lobby.members : lobby.spectators;
+	seats.splice(seats.indexOf(seat), 1);
+	delete lobby.secrets[seat.userToken];
+	freeAvatar(lobby, seat);
+
+	if (lobby.members.every(({ left }) => left)) {
+		delete lobbies[lobbyId];
+		activeGames[lobbyId]?.stop();
+		delete activeGames[lobbyId];
+		io.to(lobbyId).emit('error_fetching_lobby_details', 'Lobby does not exist.');
+		return;
+	}
+
+	updateHost(lobby);
+	if (seats === lobby.members) activeGames[lobbyId]?.removePlayer(seat.userToken);
+	updateLobby(lobbyId, io); // Update all clients with the new lobby details.
+	startWhenLoaded(lobbyId, io);
 }
 
 function startGame({ lobbyId, userToken }, io) {
 	const lobby = lobbies[lobbyId];
 	if (lobby && lobby.hostUserToken === userToken) {
 		if (!activeGames[lobbyId]) {
+			lobby.starting = true;
+			lobby.gamePageLoaded = [];
 			// Send players to game page
 			io.to(lobbyId).emit('navigate_to_game', {
 				path: `/game/${lobbyId}`,
@@ -386,6 +461,8 @@ function startGame({ lobbyId, userToken }, io) {
 		} else {
 			// If there is a winner (meaning the game is over) allow restart
 			if (!activeGames[lobbyId].gameActive) {
+				dropPlayersWhoLeft(lobby);
+				updateLobby(lobbyId, io);
 				activeGames[lobbyId].hostUserToken = userToken;
 				activeGames[lobbyId].startNewGame();
 			}
@@ -405,16 +482,19 @@ function fetchLobbyDetails(socket, { lobbyId }, io) {
 
 	socket.emit('lobby_details', {
 		members: lobby.members,
+		spectators: lobby.spectators,
+		settings: lobby.settings,
 		hostUserToken: lobby.hostUserToken,
 		gameMode: lobby.gameMode,
+		inGame: isInGame(lobbyId),
 		avatars: lobby.avatars,
 		takenAvatars: lobby.takenAvatars,
 	});
 }
 
-function setGameMode(socket, { lobbyId, gameMode }, io) {
+function setGameMode(socket, { lobbyId, userToken, gameMode }, io) {
 	const lobby = lobbies[lobbyId];
-	if (lobby && findUserToken(socket.id) === lobby.hostUserToken) {
+	if (lobby && userToken === lobby.hostUserToken) {
 		// Ensure only the host can change the mode
 		lobby.gameMode = gameMode;
 		updateLobby(lobbyId, io);
@@ -423,10 +503,26 @@ function setGameMode(socket, { lobbyId, gameMode }, io) {
 	}
 }
 
+/** Changes who may watch. Only the host can. */
+function updateSettings({ lobbyId, userToken, settings }, io) {
+	const lobby = lobbies[lobbyId];
+	if (userToken !== lobby.hostUserToken) return;
+	lobby.settings = {
+		spectators: Boolean(settings?.spectators),
+		spectatorVotes: Boolean(settings?.spectators && settings.spectatorVotes),
+	};
+	updateLobby(lobbyId, io);
+}
+
 function handleGameAction(socket, { lobbyId, key, userToken, isFinished, data }) {
 	const gameManager = activeGames[lobbyId];
 	if (gameManager) {
 		try {
+			if (!findPlayerInLobby(lobbyId, userToken)) {
+				const canVote = lobbies[lobbyId].settings.spectatorVotes && key === 'vote';
+				if (canVote) gameManager.handleSpectatorVote(userToken, data.vote);
+				return;
+			}
 			gameManager.handlePlayerAction(key, userToken, isFinished, data);
 		} catch (error) {
 			console.error('Error handling action:', error);
@@ -517,19 +613,5 @@ function updatePlayerName(lobbyId, userToken, socket, playerName, io) {
 	if (member && playerName) {
 		member.name = cleanName(playerName); // Update the player's name.
 		updateLobby(lobbyId, io); // Update all clients with the new lobby details.
-	}
-}
-
-// Function to update a user's socket ID in a lobby
-function updateUserSocketId(lobbyId, userToken, newSocketId, io) {
-	const lobby = lobbies[lobbyId];
-	if (!lobby) {
-		return;
-	}
-
-	const member = lobby.members.find((member) => member.userToken === userToken);
-	if (member) {
-		member.id = newSocketId; // Update the member's socket ID
-		updateLobby(lobbyId, io); // Reflect this change to all members of the lobby
 	}
 }

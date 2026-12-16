@@ -2,6 +2,20 @@ const gameModeConfig = require('./gameModes.json');
 const Game = require('./sequence/game');
 
 const MAX_VOTES = 5; // Matches `totalVotes` in `VoteComponent`
+const POINTS_PER_VOTE = 100;
+const BONUSES = {
+	selfless: 25, // No votes for yourself
+	majority: 100, // More votes than half the number of players
+	diversity: 100, // A vote from every other player
+	superfan: 50, // All votes of one player
+	generous: 25, // Voted for every other player
+	quickDraw: 50, // First to finish a caption
+	matchmaker: 75, // Found the video that won
+	comeback: 150, // Won the round from last place
+	pityParty: 10, // No votes at all
+	winner: 200,
+	consistency: 50, // Per win in a row, from the second one
+};
 
 class GameManager {
 	constructor({ lobbyId, io, players, hostUserToken, gameMode = 'Standard', saveScores }) {
@@ -156,189 +170,109 @@ class GameManager {
 
 		const phase = this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex];
 		notify('round_start', { roundIndex: this.currentRoundIndex, multiplier: roundData.multiplier });
+		notify('users_finished', { usersFinished: this.usersFinishedCurrentPhase });
 		notify('phase_start', {
 			key: phase.key,
 			phaseIndex: this.currentPhaseIndex,
 			duration: phase.duration - phase.timeElapsed,
 		});
-		notify('users_finished', { usersFinished: this.usersFinishedCurrentPhase });
 	}
 
+	/** Scores the round that just ended. */
 	calculatePoints() {
 		this.updateRoundAndPhaseData();
-		const roundData = this.roundData;
-		if (!roundData || !roundData.scores) {
-			console.error('Invalid roundData or missing scores:', roundData);
-			return;
-		}
+		const { roundData, players } = this;
+		const { multiplier, scores } = roundData;
+		const votePhase = roundData.phases.find((phase) => phase.key === 'vote');
+		const captionPhase = roundData.phases.find((phase) => phase.key === 'caption');
+		// Players who left or never voted have no vote
+		const ballots = votePhase.userData.map(({ userToken, results }) => [userToken, results.vote ?? {}]);
+		const spectatorBallots = Object.values(votePhase.spectatorVotes ?? {});
+		const isGroup = players.length >= 3; // Some bonuses are a given with 2 players
 
-		const votesToPts = 100; // Conversion rate: 1 vote = 100 points
-		const multiplier = roundData.multiplier;
+		const award = (userToken, key, pts = BONUSES[key]) => {
+			const { bonuses, pts: points } = scores[userToken];
+			bonuses[key] = { received: true, pts };
+			bonuses.total += pts;
+			points.total += pts;
+		};
 
-		this.players.forEach((player) => {
-			const userToken = player.userToken;
+		players.forEach(({ userToken }) => {
+			const fromPlayers = ballots
+				.filter(([voter]) => voter !== userToken)
+				.map(([, vote]) => vote[userToken] ?? 0);
+			const ownVote = ballots.find(([voter]) => voter === userToken)?.[1] ?? {};
+			const selfVotes = ownVote[userToken] ?? 0;
+			const votes = [...fromPlayers, ...spectatorBallots.map((vote) => vote[userToken] ?? 0)].reduce(
+				(sum, count) => sum + count,
+				0
+			);
+			const votePts = votes * multiplier * POINTS_PER_VOTE;
+			const selfVotePts = selfVotes * multiplier * (POINTS_PER_VOTE / 2);
 
-			roundData.scores[userToken] = {
+			scores[userToken] = {
 				pts: {
-					total: 0,
-					selfVote: 0,
-					vote: 0,
-					voteBeforeMultiplier: 0,
+					total: votePts + selfVotePts,
+					selfVote: selfVotePts,
+					vote: votePts,
+					voteBeforeMultiplier: votes * POINTS_PER_VOTE,
 				},
-				bonuses: {
-					total: 0,
-					majority: { received: false, pts: 0 },
-					diversity: { received: false, pts: 0 },
-					consistency: { received: false, pts: 0 },
-					winner: { received: false, pts: 0 },
-					pityParty: { received: false, pts: 0 },
-					selfless: { received: false, pts: 0 },
-				},
-				votesReceived: 0, // Initialize votes received counter
-				selfVotesReceived: 0,
+				bonuses: { total: 0 },
+				votesReceived: votes,
+				selfVotesReceived: selfVotes,
 			};
 
-			let bonus = 0;
-
-			// Base points for votes received (excluding self-votes)
-			const votePhase = roundData.phases.find((phase) => phase.key === 'vote');
-			if (!votePhase || !votePhase.userData) {
-				console.error('Invalid vote phase data:', votePhase);
-				return;
-			}
-
-			// Count votes for player excluding self votes
-			let votesForPlayer = 0;
-			let selfVotesForPlayer = 0;
-
-			votePhase.userData.forEach((user, index) => {
-				// Players who left or never voted have no vote
-				const userVoteData = user.results.vote || {};
-				// Count votes excluding self votes
-				Object.entries(userVoteData).forEach(([voteRecipientToken, voteValue]) => {
-					if (user.userToken === userToken) {
-						if (voteRecipientToken === userToken) {
-							selfVotesForPlayer += voteValue;
-						}
-					} else {
-						if (voteRecipientToken === userToken) {
-							votesForPlayer += voteValue;
-						}
-					}
-				});
-			});
-			// Update scores with vote information
-			roundData.scores[userToken].votesReceived = votesForPlayer;
-			roundData.scores[userToken].selfVotesReceived = selfVotesForPlayer;
-			roundData.scores[userToken].pts.voteBeforeMultiplier = votesForPlayer * votesToPts;
-			roundData.scores[userToken].pts.vote = votesForPlayer * multiplier * votesToPts;
-			roundData.scores[userToken].pts.selfVote = selfVotesForPlayer * multiplier * (votesToPts / 2);
-
-			// Calculate selfless bonus
-			if (selfVotesForPlayer === 0) {
-				roundData.scores[userToken].bonuses.selfless = { received: true, pts: 25 };
-				bonus += 25;
-			}
-
-			// Calculate majority bonus
-			if (votesForPlayer > this.players.length / 2) {
-				roundData.scores[userToken].bonuses.majority = { received: true, pts: 100 };
-				bonus += 100;
-			}
-
-			// Calculate diversity bonus
-			const uniqueVoters = [...new Set(votePhase.userData.map((voteUser) => voteUser.userToken))];
-			if (uniqueVoters.length === this.players.length - 1) {
-				roundData.scores[userToken].bonuses.diversity = { received: true, pts: 100 };
-				bonus += 100;
-			}
-
-			// Calculate pity party bonus
-			if (votesForPlayer === 0) {
-				roundData.scores[userToken].bonuses.pityParty = { received: true, pts: 10 };
-				bonus += 10;
-			}
-
-			roundData.scores[userToken].bonuses.total = bonus;
-			roundData.scores[userToken].pts.total =
-				votesForPlayer * votesToPts * multiplier +
-				bonus +
-				selfVotesForPlayer * multiplier * (votesToPts * 0.5);
+			const others = players.filter((player) => player.userToken !== userToken);
+			if (selfVotes === 0) award(userToken, 'selfless');
+			if (votes > players.length / 2) award(userToken, 'majority');
+			if (votes === 0) award(userToken, 'pityParty');
+			if (isGroup && fromPlayers.filter(Boolean).length === others.length) award(userToken, 'diversity');
+			if (isGroup && fromPlayers.includes(MAX_VOTES)) award(userToken, 'superfan');
+			if (isGroup && others.every((other) => ownVote[other.userToken] > 0)) award(userToken, 'generous');
+			if (captionPhase?.firstFinished === userToken) award(userToken, 'quickDraw');
 		});
 
-		if (roundData && roundData.scores) {
-			// Determine the highest score
-			const highestScore = Math.max(
-				...Object.values(roundData.scores).map((score) =>
-					score && score.pts ? score.pts.total : 0
-				)
-			);
+		const highestScore = Math.max(...players.map(({ userToken }) => scores[userToken].pts.total));
+		const winners = players
+			.map(({ userToken }) => userToken)
+			.filter((token) => scores[token].votesReceived > 0 && scores[token].pts.total === highestScore);
+		const standings = this.getStandings(this.currentRoundIndex);
+		const lowest = Math.min(...Object.values(standings));
+		const hadLead = Object.values(standings).some((total) => total > lowest);
 
-			// Determine the winner and assign the winner bonus
-			let winnerToken = null;
+		winners.forEach((userToken) => {
+			award(userToken, 'winner');
+			scores.winner = userToken;
 
-			Object.keys(roundData.scores).forEach((userToken) => {
-				if (!roundData.scores[userToken] || !roundData.scores[userToken].bonuses) return;
-
-				let newBonus = 0;
-				// Ensure score object and initialize bonuses if it doesn't exist
-				const score = roundData.scores[userToken];
-				if (!score) return;
-
-				if (!score.bonuses) {
-					score.bonuses = {};
-				}
-
-				// Assign the winner bonus
-				if (score.pts && score.pts.total === highestScore) {
-					winnerToken = userToken;
-					score.bonuses.winner = { received: true, pts: 200 };
-					newBonus += 200;
-					roundData.scores[winnerToken].bonuses.total += newBonus;
-					roundData.scores[winnerToken].pts.total += newBonus;
-				} else {
-					score.bonuses.winner = { received: false, pts: 0 };
-				}
-			});
-
-			// Update the round's winner
-			roundData.scores.winner = winnerToken;
-		}
-
-		// Calculate consistency bonus
-		Object.keys(roundData.scores).forEach((userToken) => {
-			if (!roundData.scores[userToken] || !roundData.scores[userToken].bonuses) return;
-			let newBonus = 0;
-
-			let winsInARow = 0;
-			for (let index = this.currentPhaseIndex; index > 0; index--) {
-				const previousRoundData = this.gameData.rounds[index];
-				if (previousRoundData?.scores.winner === userToken) {
-					winsInARow++;
-				} else {
-					break; // Exit loop if the winning streak is broken
-				}
+			let winsInARow = 1;
+			for (let i = this.currentRoundIndex - 1; this.gameData.rounds[i]?.scores.winner === userToken; i--) {
+				winsInARow++;
 			}
+			if (winsInARow > 1) award(userToken, 'consistency', BONUSES.consistency * winsInARow);
+			if (hadLead && standings[userToken] === lowest) award(userToken, 'comeback');
 
-			if (winsInARow > 1) {
-				roundData.scores[userToken].bonuses.consistency = {
-					received: true,
-					pts: 50 * winsInARow,
-				};
-				newBonus += 50 * winsInARow;
-			} else {
-				roundData.scores[userToken].bonuses.consistency = { received: false, pts: 0 };
+			const { prompterUserToken } =
+				roundData.videoAssignments.find((v) => v.userToken === userToken) ?? {};
+			if (scores[prompterUserToken] && prompterUserToken !== userToken) {
+				award(prompterUserToken, 'matchmaker');
 			}
-
-			// Update total bonuses and points
-			roundData.scores[userToken].bonuses.total += newBonus;
-			roundData.scores[userToken].pts.total += newBonus;
 		});
 
 		this.updateRoundAndPhaseData();
 		this.notifyPlayers('score_data_update', {
 			roundScoreData: roundData.scores,
 		});
+	}
+
+	/** Returns everyone's total points before a round. */
+	getStandings(roundIndex) {
+		const rounds = this.gameData.rounds.slice(0, roundIndex);
+		return Object.fromEntries(
+			this.players.map(({ userToken }) => [
+				userToken,
+				rounds.reduce((sum, { scores }) => sum + (scores[userToken]?.pts.total ?? 0), 0),
+			])
+		);
 	}
 
 	calculateFinalScores() {
@@ -430,7 +364,11 @@ class GameManager {
 				playerData.results.prompt = prompt;
 				playerData.results.generatedVideo = generatedVideo;
 				// TODO: base the video assignment off the gameMode config
-				let unassignedPlayers = this.roundData.videoAssignments.filter((v) => v.video === null);
+				const isIdle = ({ userToken }) =>
+					this.players.some((player) => player.userToken === userToken && player.idle);
+				const free = this.roundData.videoAssignments.filter((v) => v.video === null);
+				const present = free.filter((v) => !isIdle(v));
+				let unassignedPlayers = present.length > 0 ? present : free;
 				if (unassignedPlayers.length > 0) {
 					// Randomly pick one unassigned player to assign a video
 					let randomIndex = Math.floor(Math.random() * unassignedPlayers.length);
@@ -444,12 +382,6 @@ class GameManager {
 			case 'caption':
 				playerData.results.caption = String(data.caption).slice(0, 64);
 				break;
-			case 'preview':
-				// If stopwatch time is > than players.length * 60 (max yt short length), end phase
-				if (data?.time > this.players.length * 60) {
-					this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
-				}
-				break;
 			case 'vote':
 				playerData.results.vote = this.cleanVote(data.vote);
 				break;
@@ -462,15 +394,29 @@ class GameManager {
 			usersFinished: [...this.usersFinishedCurrentPhase],
 		});
 
-		// If all players are FINISHED at the same time, checks if the phase hasn't changed too
+		this.skipIfDone();
+	}
+
+	/** Ends the phase once everyone who is around has finished it. */
+	skipIfDone() {
+		if (!this.gameActive || this.transitionPhaseKeys.includes(this.phaseData.key)) return;
+		const present = this.players.filter((player) => !player.idle);
 		if (
-			this.usersFinishedCurrentPhase.length === this.players.length &&
-			(this.currentPhaseKey === key || this.players.length === 1)
+			present.length > 0 &&
+			present.every(({ userToken }) => this.usersFinishedCurrentPhase.includes(userToken))
 		) {
-			// If all players are finished its a transition, intro, or outro phase then we want to not wipe usersFinished
 			this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
 			this.updateRoundAndPhaseData();
 		}
+	}
+
+	/** Counts a spectator's vote without waiting for it. */
+	handleSpectatorVote(userToken, vote) {
+		if (!this.gameActive || this.phaseData.key !== 'vote') return;
+		this.phaseData.spectatorVotes = {
+			...this.phaseData.spectatorVotes,
+			[userToken]: this.cleanVote(vote),
+		};
 	}
 
 	/** Keeps whole votes for seated players. A ballot over the limit counts as empty. */
@@ -498,14 +444,17 @@ class GameManager {
 		});
 		this.usersFinishedCurrentPhase = this.usersFinishedCurrentPhase.filter((u) => u !== userToken);
 		this.updateRoundAndPhaseData();
+		this.skipIfDone();
+	}
 
-		if (
-			this.gameActive &&
-			!this.transitionPhaseKeys.includes(this.phaseData.key) &&
-			this.usersFinishedCurrentPhase.length === this.players.length
-		) {
-			this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
-		}
+	/** Skips the videos that nobody captioned because their player is gone. */
+	dropAbandonedVideos({ userData }) {
+		const kept = this.roundData.videoAssignments.filter(({ userToken }) => {
+			const player = this.players.find((player) => player.userToken === userToken);
+			const { caption } = userData.find((data) => data.userToken === userToken)?.results ?? {};
+			return caption || !player?.idle;
+		});
+		if (kept.length > 0) this.roundData.videoAssignments = kept;
 	}
 
 	/** Picks a curated video, avoiding repeats within a game while possible. */
@@ -546,6 +495,12 @@ class GameManager {
 			this.roundData.videoAssignments.forEach((assignment) => {
 				if (!assignment.video) assignment.video = this.getFallbackVideo();
 			});
+		}
+
+		const previousPhase = this.roundData.phases[index - 1];
+		if (previousPhase?.key === 'caption') {
+			previousPhase.firstFinished = this.usersFinishedCurrentPhase[0];
+			this.dropAbandonedVideos(previousPhase);
 		}
 
 		// If its a transition phase key then don't reset usersFinishedCurrentPhaseArray so those phases can utilize its data
