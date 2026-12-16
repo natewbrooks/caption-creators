@@ -62,7 +62,7 @@ const TransitionComponent = ({
 				className='-translate-y-3'>
 				{usersFinished.length}
 			</h1>
-			<h1 data-text='/'>/</h1>
+			<h1 className='text-dark'>/</h1>
 			<h1
 				data-text={players.length}
 				className='translate-y-3'>

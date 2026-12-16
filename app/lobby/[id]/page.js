@@ -355,8 +355,9 @@ export default function LobbyPage() {
 			/>
 			<TopBar
 				backButtonGoHome={true}
-				backButtonText={'EXIT LOBBY'}
-			/>
+				backButtonText={'EXIT LOBBY'}>
+				<ShareButton lobbyId={lobbyId} />
+			</TopBar>
 			{lobbyError && (
 				<ActionAlertModal
 					header={lobbyError.toUpperCase()}
@@ -377,15 +378,15 @@ export default function LobbyPage() {
 				id='lobby-header '
 				className={`flex flex-col space-y-1 mt-2 mb-2 md:mb-4 leading-none justify-center text-center`}>
 				<div className={`relative`}>
-					<div className={`flex space-x-2 w-full items-center justify-center`}>
+					<div className={`flex space-x-2 w-full items-center justify-center whitespace-nowrap`}>
 						<h1
 							data-text={`Lobby ID`}
-							className='font-sunny text-[2.35rem] sm:text-[3.4rem] select-none'>
+							className='font-sunny text-[2rem] sm:text-[3.4rem] select-none'>
 							Lobby ID
 						</h1>
 						<h1
 							data-text={`${lobbyId}`}
-							className='text-4xl sm:text-5xl flex font-manga select-text text-yellow-300'>
+							className='text-3xl sm:text-5xl flex font-manga select-text text-yellow-300'>
 							{lobbyId}
 						</h1>
 						<button
@@ -394,30 +395,29 @@ export default function LobbyPage() {
 							className='bg-dark p-2 rounded-full text-white sm:hover:opacity-50 sm:active:scale-95'>
 							<FaCopy size={18} />
 						</button>
-						<ShareButton lobbyId={lobbyId} />
 					</div>
 
 				</div>
 				<div className={`flex w-full justify-center space-x-2 whitespace-nowrap`}>
 					<h1
 						data-text={`~`}
-						className='hidden md:block font-manga text-2xl sm:text-3xl select-none'>
+						className='hidden md:block font-manga text-xl sm:text-3xl select-none'>
 						<span className={`text-green-300`}>~</span>
 					</h1>
 					<h1
 						data-text={`${players.length}/9 PLAYERS`}
-						className='font-manga text-2xl sm:text-3xl select-none'>
+						className='font-manga text-xl sm:text-3xl select-none'>
 						{players.length}/9 PLAYERS{' '}
 					</h1>
 					<h1
 						data-text={`•`}
-						className='font-manga text-2xl sm:text-3xl select-none'>
+						className='font-manga text-xl sm:text-3xl select-none'>
 						<span className={`text-green-300`}>•</span>
 					</h1>
 					<div className={`relative w-fit flex justify-center items-center`}>
 						<h1
 							data-text={selectedMode.toUpperCase()}
-							className='font-manga text-2xl sm:text-3xl select-none'>
+							className='font-manga text-xl sm:text-3xl select-none'>
 							{selectedMode.toUpperCase()}
 						</h1>
 						{hostUserToken === userToken && (
@@ -445,7 +445,7 @@ export default function LobbyPage() {
 					</div>
 					<h1
 						data-text={`~`}
-						className='hidden md:block font-manga text-2xl sm:text-3xl select-none'>
+						className='hidden md:block font-manga text-xl sm:text-3xl select-none'>
 						<span className={`text-green-300`}>~</span>
 					</h1>
 				</div>

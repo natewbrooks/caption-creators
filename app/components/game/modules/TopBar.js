@@ -1,14 +1,17 @@
 import BackButton from './BackButton';
 import UserDisplay from './UserDisplay';
 
-export default function TopBar({ userOnClickEnabled, backButtonGoHome, backButtonText }) {
+export default function TopBar({ userOnClickEnabled, backButtonGoHome, backButtonText, children }) {
 	return (
 		<div className={`flex w-full justify-between mb-2`}>
 			<BackButton
 				goHome={backButtonGoHome}
 				text={backButtonText}
 			/>
-			<UserDisplay onClickEnabled={userOnClickEnabled} />
+			<div className='flex items-center gap-2'>
+				{children}
+				<UserDisplay onClickEnabled={userOnClickEnabled} />
+			</div>
 		</div>
 	);
 }

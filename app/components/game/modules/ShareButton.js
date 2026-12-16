@@ -28,8 +28,8 @@ const ShareButton = ({ lobbyId }) => {
 				title='Share link'
 				aria-label='Share link'
 				onClick={share}
-				className='bg-dark p-2 rounded-full text-white sm:hover:opacity-50 sm:active:scale-95'>
-				{copied ? <FaCheck size={18} /> : <FaShareNodes size={18} />}
+				className='relative after:absolute after:-inset-2 bg-dark p-1 rounded-full text-white sm:hover:opacity-50 sm:active:scale-95'>
+				{copied ? <FaCheck size={16} /> : <FaShareNodes size={16} />}
 			</button>
 		</>
 	);
