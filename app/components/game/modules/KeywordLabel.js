@@ -9,7 +9,7 @@ const KeywordLabel = ({ roundData, userToken }) => {
 	return (
 		<h1
 			data-text={text}
-			className='w-full pb-1 text-center font-manga text-lg md:text-xl text-green-300'>
+			className='w-fit mx-auto mb-1 font-manga text-lg md:text-xl text-green-300'>
 			{text}
 		</h1>
 	);

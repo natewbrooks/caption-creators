@@ -299,7 +299,7 @@ export default function GamePage() {
 						</div>
 						<h1
 							data-text={gamePhaseTimer + 's'}
-							className={`min-w-[3ch] items-end flex text-right ${
+							className={`min-w-[3ch] text-right ${
 								gamePhaseTimer < 30
 									? gamePhaseTimer < 10
 										? 'text-red-300'
@@ -333,7 +333,7 @@ export default function GamePage() {
 							</div>
 							<h1
 								data-text={`${gamePhaseTimer < 10 ? '0' : ''}${gamePhaseTimer}s`}
-								className={`min-w-[3ch] items-end flex text-right ${
+								className={`min-w-[3ch] text-right ${
 									gamePhaseTimer < 10 ? 'text-red-300' : 'text-yellow-300'
 								} text-2xl md:text-3xl font-manga`}>
 								{gamePhaseTimer < 10 ? `0${gamePhaseTimer}` : gamePhaseTimer}s
@@ -360,7 +360,7 @@ export default function GamePage() {
 						<div className={`left-1 relative flex items-center w-fit`}>
 							<h1
 								data-text={lobbyId}
-								className='font-manga  text-2xl md:text-3xl  min-w-[3ch] items-end flex text-right text-yellow-300'>
+								className='font-manga  text-2xl md:text-3xl  min-w-[3ch] text-right text-yellow-300'>
 								{lobbyId}
 							</h1>
 							<h1
