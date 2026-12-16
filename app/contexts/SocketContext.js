@@ -17,8 +17,15 @@ export const SocketProvider = ({ children }) => {
 			}
 			setUserToken(token);
 
+			// Other players see `userToken`, so this private value proves who may resume its session
+			let secret = sessionStorage.getItem('secret');
+			if (!secret) {
+				secret = uuidv4();
+				sessionStorage.setItem('secret', secret);
+			}
+
 			// No URL means same origin
-			const newSocket = io({ forceNew: true });
+			const newSocket = io({ forceNew: true, auth: { secret } });
 			setSocket(newSocket);
 
 			return () => newSocket.close();

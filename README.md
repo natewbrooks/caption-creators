@@ -32,17 +32,20 @@
 
 ## Playing
 
-No account, API key, or database is needed. Host a lobby, pick an avatar, and start. One player can play a full game alone, and up to 9 can join with the lobby ID. Lobbies live in memory, so a restart clears them.
+No account is needed. Host a lobby, pick an avatar, and start. One player can play a full game alone, and up to 9 can join with the lobby ID. Lobbies live in memory, so a restart clears them.
+
+Players who register with a username and password earn their final score on the leaderboard when a game ends with 2 or more players. The database stores only the username, a password hash, the score, and hashed session tokens. There is no email, so a lost password cannot be reset.
 
 <br>
 
 ## Environment Variables
 
-Both are optional.
+All are optional.
 
 | Variable | Purpose |
 | --- | --- |
 | `PORT` | Port to listen on. Defaults to `3000`. |
+| `DATABASE_URL` | MySQL or MariaDB, as `mysql://user:password@host:3306/database`. Tables are created on startup. Without it, accounts and the leaderboard are unavailable. |
 | `YOUTUBE_API_KEY` | Searches YouTube for each submitted keyword. Without it, or when the quota runs out, videos come from a curated list. |
 
 For local development, put them in `.env.local`.
@@ -55,7 +58,15 @@ The app and its websocket server run as one container, on `amd64` or `arm64`.
 
 ```bash
 docker build -t caption-creators .
-docker run --init -p 3000:3000 caption-creators
+docker run --init -p 3000:3000 -e DATABASE_URL caption-creators
 ```
 
+Serve it over HTTPS. Browsers drop the login cookie on plain HTTP, except on `localhost`.
+
 For [Render](https://render.com), create a Blueprint from this repository. `render.yaml` defines a free web service.
+
+<br>
+
+## Testing
+
+`npm test` checks the scoring and account rules. It needs no database.

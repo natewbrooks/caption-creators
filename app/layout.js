@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import './globals.css';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
+import { UserAuthProvider } from '@/app/contexts/UserAuthContext';
 import { SocketProvider } from '@/app/contexts/SocketContext';
 
 // export const metadata = {
@@ -89,7 +90,9 @@ export default function RootLayout({ children }) {
 						<div className={`${isPageLoaded ? 'background' : ''}`}></div>
 						<div className={`${isPageLoaded ? 'backgroundOffset' : ''}`}></div>
 					</div>
-					<SocketProvider>{children}</SocketProvider>
+					<SocketProvider>
+						<UserAuthProvider>{children}</UserAuthProvider>
+					</SocketProvider>
 				</body>
 			</HelmetProvider>
 		</html>

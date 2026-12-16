@@ -1,11 +1,14 @@
 const gameModeConfig = require('./gameModes.json');
 const Game = require('./sequence/game');
 
+const MAX_VOTES = 5; // Matches `totalVotes` in `VoteComponent`
+
 class GameManager {
-	constructor({ lobbyId, io, players, hostUserToken, gameMode = 'Standard' }) {
+	constructor({ lobbyId, io, players, hostUserToken, gameMode = 'Standard', saveScores }) {
 		this.lobbyId = lobbyId;
 		this.io = io;
 		this.players = players;
+		this.saveScores = saveScores;
 		this.videos = {};
 
 		this.game = null;
@@ -363,6 +366,8 @@ class GameManager {
 
 		this.gameActive = false;
 		this.gameData.finalScores.winner = winningPlayer;
+		// Solo games do not count toward the leaderboard
+		if (this.players.length >= 2) this.saveScores(this.gameData.finalScores);
 		this.updateRoundAndPhaseData();
 	}
 
@@ -372,8 +377,10 @@ class GameManager {
 			console.error('gameManager ERROR - No phase data found in handlePlayerAction()');
 			return;
 		}
-		// Late submissions from the previous phase must not finish the current one
-		if (key !== this.phaseData.key) return;
+		// Ignore late submissions, and never let a player end a timed phase or a finished game
+		if (!this.gameActive || key !== this.phaseData.key || this.transitionPhaseKeys.includes(key)) {
+			return;
+		}
 
 		const playerData = this.phaseData.userData?.find((player) => player.userToken === userToken); // Find current phase data of the player provided
 		// If the phase changes restart users finished
@@ -400,7 +407,8 @@ class GameManager {
 					generatedVideo = this.getFallbackVideo();
 				}
 
-				playerData.results.prompt = data.prompt;
+				const prompt = String(data.prompt).slice(0, 24);
+				playerData.results.prompt = prompt;
 				playerData.results.generatedVideo = generatedVideo;
 				// TODO: base the video assignment off the gameMode config
 				let unassignedPlayers = this.roundData.videoAssignments.filter((v) => v.video === null);
@@ -409,12 +417,12 @@ class GameManager {
 					let randomIndex = Math.floor(Math.random() * unassignedPlayers.length);
 					let selectedPlayer = unassignedPlayers[randomIndex];
 					selectedPlayer.prompterUserToken = userToken;
-					selectedPlayer.prompt = data.prompt;
+					selectedPlayer.prompt = prompt;
 					selectedPlayer.video = generatedVideo;
 				}
 				break;
 			case 'caption':
-				playerData.results.caption = data.caption;
+				playerData.results.caption = String(data.caption).slice(0, 64);
 				break;
 			case 'preview':
 				// If stopwatch time is > than players.length * 60 (max yt short length), end phase
@@ -423,7 +431,7 @@ class GameManager {
 				}
 				break;
 			case 'vote':
-				playerData.results.vote = data.vote;
+				playerData.results.vote = this.cleanVote(data.vote);
 				break;
 		}
 
@@ -443,6 +451,18 @@ class GameManager {
 			this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex].stopPhase();
 			this.updateRoundAndPhaseData();
 		}
+	}
+
+	/** Keeps whole votes for seated players. A ballot over the limit counts as empty. */
+	cleanVote(vote) {
+		const votes = Object.entries(vote ?? {}).filter(
+			([userToken, count]) =>
+				Number.isInteger(count) &&
+				count > 0 &&
+				this.players.some((player) => player.userToken === userToken)
+		);
+		const used = votes.reduce((sum, [, count]) => sum + count, 0);
+		return used <= MAX_VOTES ? Object.fromEntries(votes) : {};
 	}
 
 	/** Stops the timers of a game nobody is in anymore. */

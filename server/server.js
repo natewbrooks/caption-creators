@@ -6,6 +6,8 @@ const { join } = require('path');
 const fs = require('fs');
 const path = require('path');
 const GameManager = require('./game/gameManager');
+const { query } = require('./database');
+const { addScore, getSessionUser } = require('./accounts');
 
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const nanoid = customAlphabet(alphabet, 4);
@@ -20,15 +22,23 @@ const disconnectQueue = []; // Add users to this list before disconnecting them 
 const activeGames = {}; // Maps lobby IDs to active GameManager instances
 
 app.prepare().then(() => {
+	// Creates the tables. Games work without a database, and later requests retry.
+	query('SELECT 1').catch((error) => console.error('Accounts are off:', error.code || error.name));
+
 	const server = createServer((req, res) => handle(req, res));
 	// Next 14 proxies upgrade requests with an absolute URL to any host (GHSA-c4j6-fc7j-m34r)
 	server.on('upgrade', (req) => {
 		if (!req.url.startsWith('/')) req.url = '/';
 	});
 
-	const io = new Server(server);
+	const io = new Server(server, { maxHttpBufferSize: 1e4 });
 
 	io.on('connection', (socket) => {
+		// Only the session cookie decides which account earns points
+		getSessionUser(socket.handshake.headers.cookie)
+			.then((user) => (socket.data.userId = user?.id))
+			.catch(() => {});
+
 		// A bad payload must not crash the process for every other lobby
 		const on = (event, handler) =>
 			socket.on(event, (data) => {
@@ -38,28 +48,36 @@ app.prepare().then(() => {
 					console.error(`Error handling ${event}:`, error);
 				}
 			});
+		// `userToken` is visible to the whole lobby, so only accept it from the socket in that seat
+		const onPlayer = (event, handler) =>
+			on(event, (data) => {
+				if (findPlayerInLobby(data.lobbyId, data.userToken)?.id === socket.id) handler(data);
+			});
 
 		on('create_lobby', (data) => createLobby(socket, data, io));
 		on('join_lobby', (data) => joinLobby(socket, data, io));
 		on('leave_lobby', () => leaveLobby(socket, io));
-		on('return_to_lobby', (data) => bringPartyToLobby(socket, data, io));
-		on('update_player_name', (data) =>
+		onPlayer('return_to_lobby', (data) => bringPartyToLobby(socket, data, io));
+		onPlayer('update_player_name', (data) =>
 			updatePlayerName(data.lobbyId, data.userToken, data.socket, data.playerName, io)
 		);
 		on('set_game_mode', (data) => setGameMode(socket, data, io));
 		on('fetch_lobby_details', (data) => fetchLobbyDetails(socket, data, io));
-		on('avatar_selected', (data) => avatarSelected(socket, data, io));
+		onPlayer('avatar_selected', (data) => avatarSelected(socket, data, io));
 
-		on('game_page_loaded', (data) => handleGamePageLoaded(socket, data, io));
+		onPlayer('game_page_loaded', (data) => handleGamePageLoaded(socket, data, io));
 		// Create new GameManager object for new game and hash it with lobbyID as key
-		on('start_game', (data) => startGame(data, io));
+		onPlayer('start_game', (data) => startGame(data, io));
 		// Generalized socket connection with standardized data format to delegate to lobbyID's active GameManager
-		on('game_action', (data) => {
+		onPlayer('game_action', (data) => {
 			handleGameAction(socket, data);
 		});
 
 		// On reload add the player to disconnect queue to make them eligible for disconnect
-		on('reload', (userToken) => disconnectQueue.push(userToken));
+		on('reload', () => {
+			const userToken = findUserToken(socket.id);
+			if (userToken) disconnectQueue.push(userToken);
+		});
 
 		on('disconnect', () => disconnect(socket, io));
 		// If the connected player is in the disconnect queue, remove them from the queue because they have restored their session.
@@ -103,6 +121,7 @@ function handleGamePageLoaded(socket, { lobbyId, userToken }, io) {
 				players: lobby.members,
 				hostUserToken: lobby.hostUserToken,
 				gameMode: lobby.gameMode,
+				saveScores: (finalScores) => saveScores(lobby.members, finalScores, io),
 			});
 			activeGames[lobbyId] = gameManager;
 			gameManager.startNewGame();
@@ -115,7 +134,24 @@ function handleGamePageLoaded(socket, { lobbyId, userToken }, io) {
 	}
 }
 
+/** Adds final scores to the accounts behind each seat. An account in several seats gets its best score once. */
+function saveScores(players, finalScores, io) {
+	const best = {};
+	players.forEach(({ id, userToken }) => {
+		const userId = io.sockets.sockets.get(id)?.data.userId;
+		if (userId) best[userId] = Math.max(best[userId] ?? 0, finalScores[userToken].pts.total);
+	});
+	Object.entries(best).forEach(([userId, points]) => {
+		addScore(userId, points).catch((error) =>
+			console.error('Saving a score failed:', error.code || error.name)
+		);
+	});
+}
+
 function restoreSession(socket, userToken, io) {
+	const { secret } = socket.handshake.auth;
+	if (!secret || lobbies[findLobbyId(userToken)]?.secrets[userToken] !== secret) return;
+
 	if (disconnectQueue.includes(userToken)) {
 		disconnectQueue.splice(disconnectQueue.indexOf(userToken), 1);
 
@@ -198,8 +234,14 @@ function findLobbyId(userToken) {
 	return null; // Return null if the user token is not found in any lobby.
 }
 
+const isUserToken = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value);
+
+const cleanName = (name) => String(name).slice(0, 12);
+
 // Creates a new lobby with a unique ID and adds the host as the first member.
 function createLobby(socket, { hostUserToken, playerName }, io) {
+	if (!isUserToken(hostUserToken)) return;
+
 	/* Generate unique lobby ID with 4 digits (no underscores or hyphens), 62! possible combinations */
 	let lobbyId = nanoid();
 	// If the lobbyId is already in use create a new one until it isn't already used
@@ -220,7 +262,7 @@ function createLobby(socket, { hostUserToken, playerName }, io) {
 			members: [
 				{
 					id: socket.id,
-					name: playerName,
+					name: cleanName(playerName),
 					isHost: true,
 					userToken: hostUserToken,
 					avatar: null,
@@ -228,6 +270,7 @@ function createLobby(socket, { hostUserToken, playerName }, io) {
 			],
 			avatars: range,
 			takenAvatars: {},
+			secrets: { [hostUserToken]: socket.handshake.auth.secret }, // Never sent to clients
 		};
 		socket.join(lobbyId); // Add the host's socket to the lobby room.
 		updateLobby(lobbyId, io); // Update all clients with the new lobby details.
@@ -237,13 +280,17 @@ function createLobby(socket, { hostUserToken, playerName }, io) {
 
 // Allows a player to join an existing lobby if it exists and they are not already a member.
 function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
+	if (!isUserToken(userToken)) return;
+
 	const lobby = lobbies[lobbyId];
 	if (!lobby) {
 		socket.emit('error_joining', 'Lobby does not exist.'); // Inform the player if the lobby doesn't exist.
 		return;
 	}
 
-	const existingPlayer = findPlayerInLobby(lobbyId, userToken);
+	// One seat per connection
+	const existingPlayer =
+		findPlayerInLobby(lobbyId, userToken) || lobby.members.some(({ id }) => id === socket.id);
 	if (existingPlayer) {
 		socket.emit('lobby_joined', { lobbyId }); // If player already in lobby, notify them.
 		return;
@@ -263,7 +310,7 @@ function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
 	addLobbyMember(socket, {
 		id: socket.id,
 		lobbyId: lobbyId,
-		name: playerName,
+		name: cleanName(playerName),
 		userToken: userToken,
 		avatar: lobby.avatar,
 	});
@@ -276,6 +323,7 @@ function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
 function addLobbyMember(socket, { lobbyId, name, userToken, avatar }) {
 	const lobby = lobbies[lobbyId];
 	try {
+		lobby.secrets[userToken] = socket.handshake.auth.secret;
 		lobby.members.push({
 			id: socket.id,
 			name: name,
@@ -463,8 +511,8 @@ function getRandomAvatars(count, callback) {
 // Fetches and sends the details of a specific lobby to a requesting client.
 function avatarSelected(socket, { lobbyId, userToken, avatarSrc }, io) {
 	const lobby = lobbies[lobbyId];
-	if (!lobby) {
-		socket.emit('error', 'Lobby not found.');
+	if (!lobby?.avatars.includes(avatarSrc)) {
+		socket.emit('error', 'Avatar not found.');
 		return;
 	}
 
@@ -507,7 +555,7 @@ function updatePlayerName(lobbyId, userToken, socket, playerName, io) {
 		return;
 	}
 	if (member && playerName) {
-		member.name = playerName; // Update the player's name.
+		member.name = cleanName(playerName); // Update the player's name.
 		updateLobby(lobbyId, io); // Update all clients with the new lobby details.
 	}
 }

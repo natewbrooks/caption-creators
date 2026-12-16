@@ -1,3 +1,5 @@
+import { readJson } from '../helpers';
+
 const API_URL = 'https://www.googleapis.com/youtube/v3';
 
 async function youtubeGet(resource, params) {
@@ -60,8 +62,8 @@ export async function POST(req) {
 	if (!process.env.YOUTUBE_API_KEY) return Response.json({ videoURL: null });
 
 	try {
-		const { prompt } = await req.json();
-		const result = await searchForShortVideo(prompt);
+		const { prompt } = await readJson(req);
+		const result = await searchForShortVideo(String(prompt).slice(0, 24));
 
 		return Response.json(result);
 	} catch (error) {
