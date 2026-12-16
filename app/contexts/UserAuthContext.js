@@ -11,6 +11,8 @@ async function request(url, method, body) {
 		method,
 		headers: { 'Content-Type': 'application/json' },
 		body: body && JSON.stringify(body),
+	}).catch(() => {
+		throw new Error('Could not reach the server. Check your connection.');
 	});
 	const data = await response.json().catch(() => ({}));
 	if (!response.ok) throw new Error(data.error || 'Something went wrong.');

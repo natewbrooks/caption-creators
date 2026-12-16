@@ -49,6 +49,7 @@ export default function GamePage() {
 
 	const [gameStarted, setGameStarted] = useState(false);
 	const [gameEnded, setGameEnded] = useState(false);
+	const [seatLost, setSeatLost] = useState(false); // The game is gone or this player is no longer in it
 
 	const [gamePhaseTimer, setGamePhaseTimer] = useState(0); // Keeps track of the current phase's
 	const [gameStartCountdown, setGameStartCountdown] = useState(null);
@@ -152,25 +153,24 @@ export default function GamePage() {
 	}, []);
 
 	useEffect(() => {
-		const fetchData = async () => {
-			if (lobbyId && socket) {
-				socket.emit('fetch_lobby_details', { lobbyId });
-				socket.on('lobby_details', ({ members, hostUserToken }) => {
-					setPlayers(members);
-					setHostUserToken(hostUserToken);
-				});
-
-				socket.on('update_lobby', ({ members, hostUserToken }) => {
-					setPlayers(members);
-					setHostUserToken(hostUserToken);
-				});
-			}
+		const fetchLobby = () => socket.emit('fetch_lobby_details', { lobbyId });
+		const loseSeat = () => setSeatLost(true);
+		const updatePlayers = ({ members, hostUserToken }) => {
+			setPlayers(members);
+			setHostUserToken(hostUserToken);
+			setSeatLost(!members.some((player) => player.userToken === userToken));
 		};
-		fetchData();
+		fetchLobby();
+		socket.on('connect', fetchLobby);
+		socket.on('lobby_details', updatePlayers);
+		socket.on('update_lobby', updatePlayers);
+		socket.on('error_fetching_lobby_details', loseSeat);
 
 		return () => {
-			socket.off('lobby_details');
-			socket.off('update_lobby');
+			socket.off('connect', fetchLobby);
+			socket.off('lobby_details', updatePlayers);
+			socket.off('update_lobby', updatePlayers);
+			socket.off('error_fetching_lobby_details', loseSeat);
 		};
 	}, [lobbyId, userToken, gameStarted]);
 
@@ -179,12 +179,6 @@ export default function GamePage() {
 			if (path) {
 				router.push(path);
 			}
-		});
-
-		socket.on('update_lobby', ({ members, hostUserToken }) => {
-			setPlayers(members);
-			setHostUserToken(hostUserToken);
-			console.log('HOST USER TOKEN: ' + hostUserToken);
 		});
 
 		socket.on('users_loaded_game_page', (usersArray) => setUsersLoadedGamePage(usersArray));
@@ -253,7 +247,6 @@ export default function GamePage() {
 		return () => {
 			socket.off('users_loaded_game_page');
 			socket.off('game_start_countdown');
-			socket.off('update_lobby');
 			socket.off('notify_players');
 		};
 	}, [socket, lobbyId]);
@@ -307,25 +300,28 @@ export default function GamePage() {
 				/>
 			</div>
 
-			{(!usersLoadedGamePage.length === players.length || (!gameStarted && !gameEnded)) &&
-				(players.length > 0 ? (
+			{seatLost ? (
+				<ActionAlertModal
+					header={`GAME NOT FOUND`}
+					subtext={`RETURN HOME`}
+					Icon={BiSolidTrafficCone}
+					bgColorClass={`bg-red-300`}
+					onClick={() => {
+						router.push('/');
+					}}
+				/>
+			) : (
+				!gameStarted &&
+				!gameEnded &&
+				players.length > 0 && (
 					<ActionAlertModal
 						header={`WAITING FOR ${players.length - usersLoadedGamePage.length}`}
 						subtext={`MORE TO LOAD PAGE`}
 						Icon={FaHourglassStart}
 						bgColorClass={`bg-yellow-300`}
 					/>
-				) : (
-					<ActionAlertModal
-						header={`GAME NOT FOUND`}
-						subtext={`RETURN HOME`}
-						Icon={BiSolidTrafficCone}
-						bgColorClass={`bg-red-300`}
-						onClick={() => {
-							router.push('/');
-						}}
-					/>
-				))}
+				)
+			)}
 
 			<div
 				className={`flex flex-col w-full items-center h-full space-y-2 leading-none text-center`}>

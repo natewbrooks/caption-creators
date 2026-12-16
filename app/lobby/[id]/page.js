@@ -2,7 +2,7 @@
 import { FixedSizeList as List } from 'react-window';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
-import { FaPencil, FaCheck, FaCopy } from 'react-icons/fa6';
+import { FaPencil, FaCheck, FaChevronDown, FaCopy } from 'react-icons/fa6';
 import { LuUnplug } from 'react-icons/lu';
 import TopBar from '@/app/components/game/modules/TopBar';
 import Image from 'next/image';
@@ -13,6 +13,7 @@ import DropdownNotification from '@/app/components/game/modules/DropdownNotifica
 import { useSocket } from '@/app/contexts/SocketContext';
 import ActionAlertModal from '@/app/components/game/modules/ActionAlertModal';
 import { FaWalking } from 'react-icons/fa';
+import { BiSolidTrafficCone } from 'react-icons/bi';
 import gameModesData from '@/server/game/gameModes.json';
 
 function PlayerRow({ index, style, data }) {
@@ -139,6 +140,7 @@ export default function LobbyPage() {
 	const [showEntryPrompt, setShowEntryPrompt] = useState(true);
 	const [hasGameStarted, setHasGameStarted] = useState(false);
 	const [error, setError] = useState('');
+	const [lobbyError, setLobbyError] = useState('');
 	const { currentUser } = useAuth();
 	const router = useRouter();
 
@@ -162,9 +164,17 @@ export default function LobbyPage() {
 	}, []);
 
 	useEffect(() => {
+		const fetchLobby = () => socket.emit('fetch_lobby_details', { lobbyId });
 		if (lobbyId && socket) {
-			socket.emit('fetch_lobby_details', { lobbyId });
+			fetchLobby();
+			socket.on('connect', fetchLobby);
+			socket.on('error_fetching_lobby_details', setLobbyError);
+			socket.on('error_joining', setLobbyError);
 			socket.on('lobby_details', ({ members, hostUserToken, gameMode, avatars, takenAvatars }) => {
+				// Opened from a shared link, or the seat was lost while offline
+				if (!members.some((player) => player.userToken === userToken)) {
+					socket.emit('join_lobby', { lobbyId, playerName: 'Anonymous', userToken });
+				}
 				setPlayers(members);
 				setHostUserToken(hostUserToken);
 				setSelectedMode(gameMode); // Set the game mode
@@ -190,6 +200,9 @@ export default function LobbyPage() {
 		}
 
 		return () => {
+			socket.off('connect', fetchLobby);
+			socket.off('error_fetching_lobby_details');
+			socket.off('error_joining', setLobbyError);
 			socket.off('lobby_details');
 			socket.off('update_lobby');
 			socket.off('lobby_joined');
@@ -215,15 +228,6 @@ export default function LobbyPage() {
 
 	useEffect(() => {
 		if (socket) {
-			window.addEventListener('beforeunload', handleUnload);
-			// Check if the document is already loaded
-			if (document.readyState === 'complete') {
-				handleReload(); // If the document is already loaded, call handleReload immediately
-			} else {
-				// Otherwise, listen for the load event
-				window.addEventListener('load', handleReload);
-			}
-
 			let intervalIds = {}; // To store interval IDs for clearing them later
 
 			socket.on('disconnectTimerStarted', ({ userToken, duration }) => {
@@ -259,21 +263,12 @@ export default function LobbyPage() {
 			});
 
 			return () => {
-				window.removeEventListener('beforeunload', handleUnload);
-				window.removeEventListener('load', handleReload);
 				Object.values(intervalIds).forEach(clearInterval);
 				socket.off('disconnectTimerStarted');
 				socket.off('disconnectTimerEnded');
 			};
 		}
 	}, [socket, userToken]);
-
-	function handleUnload() {
-		socket.emit('reload', userToken);
-	}
-	function handleReload() {
-		socket.emit('restore_session', userToken);
-	}
 
 	const handlePlayerNameSubmit = useCallback(() => {
 		if (playerName.trim()) {
@@ -361,6 +356,15 @@ export default function LobbyPage() {
 				backButtonGoHome={true}
 				backButtonText={'EXIT LOBBY'}
 			/>
+			{lobbyError && (
+				<ActionAlertModal
+					header={lobbyError.toUpperCase()}
+					subtext={'RETURN HOME'}
+					Icon={BiSolidTrafficCone}
+					bgColorClass={`bg-red-300`}
+					onClick={() => router.push('/')}
+				/>
+			)}
 			{hasGameStarted && (
 				<ActionAlertModal
 					header={'HOST STARTED GAME'}
@@ -410,34 +414,34 @@ export default function LobbyPage() {
 						className='font-manga text-2xl sm:text-3xl select-none'>
 						<span className={`text-green-300`}>•</span>
 					</h1>
-					<div className={`w-fit flex justify-center items-center`}>
+					<div className={`relative w-fit flex justify-center items-center`}>
 						<h1
-							data-text={`${selectedMode.toUpperCase()}`}
-							className='w-fit flex items-center font-manga text-2xl sm:text-3xl select-none'>
-							{hostUserToken === userToken ? (
-								<select
-									className='bg-transparent pr-1 py-1 -left-1 top-0 relative placeholder:text-dark text-white outline-none cursor-pointer'
-									value={selectedMode}
-									onChange={(e) => {
-										handleGameModeSelect(e.target.value);
-									}}>
-									{gameModesData.gameModes ? (
-										gameModesData.gameModes.map((mode, index) => (
-											<option
-												key={index}
-												value={mode.name}
-												className={`bg-dark text-white`}>
-												{mode.name.toUpperCase()}
-											</option>
-										))
-									) : (
-										<option>Loading modes...</option>
-									)}
-								</select>
-							) : (
-								<span>{selectedMode.toUpperCase()}</span>
-							)}
+							data-text={selectedMode.toUpperCase()}
+							className='font-manga text-2xl sm:text-3xl select-none'>
+							{selectedMode.toUpperCase()}
 						</h1>
+						{hostUserToken === userToken && (
+							<>
+								<div className='bg-dark p-1 ml-1 rounded-full'>
+									<FaChevronDown size={14} />
+								</div>
+								{/* Invisible, since a visible select is as wide as its longest option */}
+								<select
+									aria-label='Game mode'
+									className='absolute inset-0 w-full opacity-0 cursor-pointer'
+									value={selectedMode}
+									onChange={(e) => handleGameModeSelect(e.target.value)}>
+									{gameModesData.gameModes.map((mode) => (
+										<option
+											key={mode.name}
+											value={mode.name}
+											className={`bg-dark text-white`}>
+											{mode.name.toUpperCase()}
+										</option>
+									))}
+								</select>
+							</>
+						)}
 					</div>
 					<h1
 						data-text={`~`}

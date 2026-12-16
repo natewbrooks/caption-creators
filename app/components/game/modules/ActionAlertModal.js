@@ -2,7 +2,7 @@ import React from 'react';
 
 const ActionAlertModal = ({ header, subtext, Icon, bgColorClass, onClick }) => {
 	return (
-		<div className='absolute top-0 bg-dark/80 z-50 w-full h-full flex justify-center items-center'>
+		<div className='absolute top-0 left-0 bg-dark/80 z-50 w-full h-full flex justify-center items-center'>
 			<div
 				onClick={() => {
 					if (onClick) onClick();

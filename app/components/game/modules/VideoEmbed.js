@@ -114,6 +114,9 @@ const VideoEmbed = ({ url, handleVideoEnd }) => {
 									width: width,
 									playerVars: {
 										autoplay: 1,
+										controls: 0, // Hides the title after a moment, so it does not suggest a caption
+										iv_load_policy: 3,
+										rel: 0,
 									},
 								}}
 								onPlay={handlePlay}

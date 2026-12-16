@@ -176,7 +176,6 @@ const TransitionComponent = ({
 								<div
 									className={`flex justify-center w-full h-fit py-4 text-xl sm:text-2xl bg-darkAccent border-2 border-dark rounded-md`}>
 									<h1
-										data-text={nextPhaseName}
 										className={`font-manga text-yellow-300`}>
 										NEXT PHASE: <span className={`text-white`}>{nextPhaseName.toUpperCase()}</span>
 									</h1>

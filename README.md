@@ -46,7 +46,7 @@ All are optional.
 | --- | --- |
 | `PORT` | Port to listen on. Defaults to `3000`. |
 | `DATABASE_URL` | MySQL or MariaDB, as `mysql://user:password@host:3306/database`. Tables are created on startup. Without it, accounts and the leaderboard are unavailable. |
-| `YOUTUBE_API_KEY` | Searches YouTube for each submitted keyword. Without it, or when the quota runs out, videos come from a curated list. |
+| `YOUTUBE_API_KEY` | Searches YouTube for each submitted keyword and picks from the closest matches. Google allows 100 searches a day for free, and repeated keywords are cached. Without a key, or past the limit, videos come from a short curated list that ignores the keyword. |
 
 For local development, put them in `.env.local`.
 
