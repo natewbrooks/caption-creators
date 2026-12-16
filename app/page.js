@@ -80,7 +80,7 @@ export default function Home() {
 				<div className={`relative flex items-center justify-center text-center mb-5 md:mb-0`}>
 					<h1
 						data-text='Caption Creators'
-						className={`text-yellow-300 font-sunny leading-none text-[min(5rem,11.5vh)] md:text-[8rem] xxl:text-[12rem]`}>
+						className={`text-yellow-300 font-sunny leading-[0.75] md:leading-none text-[min(5rem,11.5vh)] md:text-[8rem] xxl:text-[12rem]`}>
 						Caption Creators
 					</h1>
 					<div className='splash absolute right-0 md:-right-24 bottom-0 md:bottom-7'>
