@@ -34,7 +34,7 @@
 
 No account is needed. Host a lobby, pick an avatar, and start. One player can play a full game alone, and up to 9 can join with the lobby ID. Lobbies live in memory, so a restart clears them.
 
-Players who switch apps, close the tab, or press back keep their seat for 15 minutes, and after 10 seconds the game stops waiting for them. The same link or lobby ID brings them back. Anyone else who joins during a game watches as a spectator, and plays once the host returns to the lobby. The host can turn spectators off or let them vote.
+Players who switch apps, close the tab, or press back keep their seat for 15 minutes, and after 10 seconds the game stops waiting for them. The same link or lobby ID brings them back. A lobby closes when everyone exits, or 5 minutes after the last person went away. If the host leaves, another player becomes the host. Anyone else who joins during a game watches as a spectator, and plays once the host returns to the lobby. The host can turn spectators off or let them vote.
 
 Players who register with a username and password earn their final score on the leaderboard when a game ends with 2 or more players. The database stores only the username, a password hash, the score, and hashed session tokens. There is no email, so a lost password cannot be reset.
 

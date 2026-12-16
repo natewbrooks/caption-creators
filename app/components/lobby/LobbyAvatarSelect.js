@@ -7,7 +7,7 @@ function LobbyAvatarSelect({ avatars, takenAvatars, userToken, players, handleAv
 		<div className={`h-full w-full flex-grow`}>
 			{' '}
 			<h1
-				data-text='SELECT AVATAR'
+				data-text='SELECT AVATAR:'
 				className='mt-2 font-manga text-xl xl:text-3xl text-yellow-300 w-full text-end'>
 				SELECT AVATAR:
 			</h1>

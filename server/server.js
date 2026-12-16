@@ -14,6 +14,7 @@ const nanoid = customAlphabet(alphabet, 4);
 
 const IDLE_AFTER = 10 * 1000; // Then the others stop waiting for a player who is away
 const SEAT_HELD_FOR = 15 * 60 * 1000;
+const EMPTY_LOBBY_HELD_FOR = 5 * 60 * 1000; // When everyone in it is away
 const MAX_PLAYERS = 9;
 const MAX_SPECTATORS = 20;
 
@@ -179,6 +180,9 @@ function stepAway(socket, io) {
 				if (seat.away === since && findSeat(lobbyId, seat.userToken) === seat) callback();
 			}, delay).unref();
 		whenStillAway(IDLE_AFTER, () => stopWaitingFor(lobbyId, seat, io));
+		whenStillAway(EMPTY_LOBBY_HELD_FOR, () => {
+			if (lobbies[lobbyId].members.every(({ away }) => away)) closeLobby(lobbyId, io);
+		});
 		whenStillAway(SEAT_HELD_FOR, () => removeSeat(lobbyId, seat, io));
 	});
 }
@@ -426,6 +430,13 @@ function leaveLobby(socket, io) {
 	});
 }
 
+function closeLobby(lobbyId, io) {
+	activeGames[lobbyId]?.stop();
+	delete activeGames[lobbyId];
+	delete lobbies[lobbyId];
+	io.to(lobbyId).emit('error_fetching_lobby_details', 'Lobby does not exist.');
+}
+
 /** Frees a seat for good. Deletes the lobby with its last player. */
 function removeSeat(lobbyId, seat, io) {
 	const lobby = lobbies[lobbyId];
@@ -435,10 +446,7 @@ function removeSeat(lobbyId, seat, io) {
 	freeAvatar(lobby, seat);
 
 	if (lobby.members.every(({ left }) => left)) {
-		delete lobbies[lobbyId];
-		activeGames[lobbyId]?.stop();
-		delete activeGames[lobbyId];
-		io.to(lobbyId).emit('error_fetching_lobby_details', 'Lobby does not exist.');
+		closeLobby(lobbyId, io);
 		return;
 	}
 

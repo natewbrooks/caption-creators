@@ -92,9 +92,9 @@ const TransitionComponent = ({
 										<div
 											className={`flex flex-col w-full h-fit justify-center items-center bg-dark  p-1 rounded-full`}>
 											<div
-												className={`flex flex-col h-fit w-fit justify-center p-7 bg-green-300 items-center font-sunny text-8xl text-dark leading-none aspect-square rounded-full`}>
+												className={`flex flex-col h-fit w-fit justify-center p-4 bg-green-300 items-center font-sunny text-8xl text-dark leading-none aspect-square rounded-full`}>
 												<div
-													className={`flex font-sunny text-[3rem] sm:text-[5rem] justify-center items-center h-fit w-full space-x-10 space-y-2`}>
+													className={`flex font-sunny text-[3rem] sm:text-[4rem] justify-center items-center h-fit w-full space-x-10 space-y-2`}>
 													<h1
 														data-text={`${usersFinished.length}`}
 														className={` -translate-y-10 translate-x-4  text-white`}>
@@ -143,9 +143,9 @@ const TransitionComponent = ({
 										<div
 											className={`flex flex-col space-y-4 w-full h-fit justify-center items-center bg-dark p-1 rounded-full`}>
 											<div
-												className={`flex flex-col h-full w-fit justify-center p-7 bg-red-300 items-center font-sunny text-dark leading-none aspect-square rounded-full`}>
+												className={`flex flex-col h-full w-fit justify-center p-4 bg-red-300 items-center font-sunny text-dark leading-none aspect-square rounded-full`}>
 												<div
-													className={`flex font-sunny text-[3rem] sm:text-[5rem] justify-center items-center h-full w-full space-x-10 space-y-2`}>
+													className={`flex font-sunny text-[3rem] sm:text-[4rem] justify-center items-center h-full w-full space-x-10 space-y-2`}>
 													<h1
 														data-text={`${usersFinished.length}`}
 														className={` -translate-y-10 translate-x-4 z-10  text-white`}>
