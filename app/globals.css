@@ -96,11 +96,11 @@ body {
   border-radius: 6px 6px 0 0;
   transform-origin: 0 100%;
   background-image: repeating-linear-gradient(65deg, rgb(var(--dark)) 0 28px, transparent 28px 56px);
-  animation: clap 0.5s ease-in both;
+  animation: clap 0.2s ease-in both;
 }
 
 .clapper-loop {
-  animation: clap 0.8s ease-in infinite alternate;
+  animation: clap 0.35s ease-in infinite alternate;
 }
 
 @keyframes clap {
