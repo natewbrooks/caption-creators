@@ -77,22 +77,22 @@ export default function Home() {
 				/>
 			</div>
 			<div className='relative h-fit flex flex-col items-center justify-start  leading-none  pb-2'>
-				<div className={`relative flex items-center justify-center text-center mb-5 md:mb-0`}>
+				<div className={`relative flex items-center justify-center text-center mt-[3vh] md:mt-0 mb-5 md:mb-0`}>
 					<h1
 						data-text='Caption Creators'
 						className={`text-yellow-300 font-sunny leading-[0.75] md:leading-none text-[min(5rem,11.5vh)] md:text-[8rem] xxl:text-[12rem]`}>
 						Caption Creators
 					</h1>
-					<div className='splash absolute right-0 md:-right-24 bottom-0 md:bottom-7'>
+					<div className='absolute z-[1] right-2 md:-right-10 bottom-0 md:bottom-5 -rotate-6'>
 						<h1
 							data-text='BEST WITH 3+ PLAYERS!'
-							className='font-manga text-xl md:text-3xl text-green-300 text-nowrap'>
+							className='font-manga text-sm md:text-xl text-green-300 text-nowrap'>
 							BEST WITH 3+ PLAYERS!
 						</h1>
 					</div>
 				</div>
 				<span
-					className={`mx-2 md:mx-0 bg-dark outline outline-2  outline-darkAccent max-w-[360px] md:max-w-[520px] lg:max-w-[600px] px-4 py-1 rounded-md font-manga text-md text-[1rem] md:text-[1.25rem] lg:text-[1.55rem] text-yellow-300 text-center whitespace-normal`}>
+					className={`mx-2 md:mx-0 bg-dark outline outline-2  outline-darkAccent max-w-[360px] md:max-w-[520px] lg:max-w-[600px] px-2 sm:px-4 py-1 rounded-md font-manga text-[min(1.2rem,4.7vw)] md:text-[1.25rem] lg:text-[1.55rem] text-yellow-300 text-center whitespace-normal`}>
 					HOW TO PLAY:{' '}
 					<span className={`text-white`}>
 						SUBMIT KEYWORDS TO GENERATE A VIDEO. CAPTION YOUR RANDOMLY ASSIGNED VIDEO. PREVIEW OTHER
@@ -109,11 +109,11 @@ export default function Home() {
 						<div className='h-fit w-fit flex flex-col space-y-2 text-center'>
 							<button
 								onClick={handleCreateLobby}
-								className='bg-dark p-4 w-full text-center font-sunny text-4xl sm:text-5xl lg:text-6xl rounded-md text-white outline outline-2 outline-darkAccent sm:hover:outline-white sm:active:scale-95'>
+								className='bg-dark p-3 sm:p-4 w-full text-center font-sunny text-3xl sm:text-5xl lg:text-6xl rounded-md text-white outline outline-2 outline-darkAccent sm:hover:outline-white sm:active:scale-95'>
 								HOST LOBBY
 							</button>
-							<div className='flex flex-col px-4 w-fit items-center bg-dark outline outline-2 outline-darkAccent rounded-md py-4'>
-								<label className='text-center text-4xl sm:text-5xl lg:text-6xl font-sunny pb-2 '>
+							<div className='flex flex-col px-4 w-fit items-center bg-dark outline outline-2 outline-darkAccent rounded-md py-3 sm:py-4'>
+								<label className='text-center text-3xl sm:text-5xl lg:text-6xl font-sunny pb-2 '>
 									JOIN LOBBY
 								</label>
 								<div className={`flex space-x-1`}>

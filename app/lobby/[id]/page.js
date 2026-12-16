@@ -124,14 +124,22 @@ function PlayerRow({ index, style, data }) {
 
 /** A setting only the host sees. */
 const LobbyToggle = ({ label, checked = false, onChange }) => (
-	<label className='flex items-center space-x-2 cursor-pointer text-white'>
-		<input
-			type='checkbox'
-			checked={checked}
-			onChange={onChange}
-			className='w-4 h-4 accent-green-300'
-		/>
-		<span>{label}</span>
+	<label className='flex items-center justify-center gap-2 cursor-pointer text-white leading-none'>
+		<span className='relative w-4 h-4'>
+			<input
+				type='checkbox'
+				checked={checked}
+				onChange={onChange}
+				className='block w-4 h-4 appearance-none cursor-pointer rounded-sm bg-white/20 checked:bg-green-300'
+			/>
+			{checked && (
+				<FaCheck
+					size={10}
+					className='absolute inset-0 m-auto text-dark pointer-events-none'
+				/>
+			)}
+		</span>
+		<span className='translate-y-0.5'>{label}</span>
 	</label>
 );
 

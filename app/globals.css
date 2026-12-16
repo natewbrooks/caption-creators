@@ -85,25 +85,6 @@ body {
       rgb(var(--background-end-rgb))) rgb(var(--background-start-rgb)); */
 }
 
-/* The tilted note on the home page title, like the one in Minecraft */
-.splash {
-  z-index: 1;
-  transform: rotate(-14deg);
-  animation: splash 0.9s ease-in-out infinite alternate;
-}
-
-@keyframes splash {
-  to {
-    transform: rotate(-14deg) scale(1.08);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .splash {
-    animation: none;
-  }
-}
-
 @layer utilities {
   .text-balance {
     text-wrap: balance;
