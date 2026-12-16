@@ -4,33 +4,7 @@ import { IoDice } from 'react-icons/io5';
 import ConfirmationModal from '../modules/ConfirmationModal';
 import { useSocket } from '@/app/contexts/SocketContext';
 import ActionAlertModal from '../modules/ActionAlertModal';
-
-const RANDOM_KEYWORDS = [
-	'cat vs cucumber',
-	'dramatic chipmunk',
-	'grandma reacts',
-	'wedding fail',
-	'dog on skateboard',
-	'goat screaming',
-	'office prank',
-	'baby laughing',
-	'parrot swearing',
-	'gym fail',
-	'cooking disaster',
-	'raccoon thief',
-	'karaoke gone wrong',
-	'robot dancing',
-	'penguin slipping',
-	'magic trick reveal',
-	'angry goose',
-	'tiny hamster house',
-	'haircut gone wrong',
-	'seagull steals chips',
-	'sleepy puppy',
-	'mascot falls over',
-	'dad jokes',
-	'unexpected ending',
-];
+import { getRandomPrompt } from './randomPrompts';
 
 const PromptComponent = ({
 	players,
@@ -47,9 +21,7 @@ const PromptComponent = ({
 
 	const { socket, userToken } = useSocket();
 
-	const generateRandomKeyword = () => {
-		setKeyword(RANDOM_KEYWORDS[Math.floor(Math.random() * RANDOM_KEYWORDS.length)]);
-	};
+	const generateRandomKeyword = () => setKeyword(getRandomPrompt());
 
 	// Returns null when no video was found, the server then assigns a fallback
 	const fetchVideoForKeyword = async (keyword) => {

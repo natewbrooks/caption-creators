@@ -18,7 +18,6 @@ const app = next({ dev });
 const handle = app.getRequestHandler();
 
 const lobbies = {}; // Maps lobby IDs to lobby details
-const disconnectQueue = []; // Add users to this list before disconnecting them so they have time to restore their session.
 const activeGames = {}; // Maps lobby IDs to active GameManager instances
 
 app.prepare().then(() => {
@@ -73,14 +72,7 @@ app.prepare().then(() => {
 			handleGameAction(socket, data);
 		});
 
-		// On reload add the player to disconnect queue to make them eligible for disconnect
-		on('reload', () => {
-			const userToken = findUserToken(socket.id);
-			if (userToken) disconnectQueue.push(userToken);
-		});
-
 		on('disconnect', () => disconnect(socket, io));
-		// If the connected player is in the disconnect queue, remove them from the queue because they have restored their session.
 		on('restore_session', (userToken) => restoreSession(socket, userToken, io));
 	});
 
@@ -148,58 +140,26 @@ function saveScores(players, finalScores, io) {
 	});
 }
 
+/** Gives a seat back to a player who reloaded or reconnected. */
 function restoreSession(socket, userToken, io) {
+	const lobbyId = findLobbyId(userToken);
 	const { secret } = socket.handshake.auth;
-	if (!secret || lobbies[findLobbyId(userToken)]?.secrets[userToken] !== secret) return;
+	if (!secret || lobbies[lobbyId]?.secrets[userToken] !== secret) return;
 
-	if (disconnectQueue.includes(userToken)) {
-		disconnectQueue.splice(disconnectQueue.indexOf(userToken), 1);
-
-		const lobbyId = findLobbyId(userToken);
-		if (lobbyId) {
-			// Update the user's socket ID in the lobby to handle the new connection
-			updateUserSocketId(lobbyId, userToken, socket.id, io);
-
-			// This ensures the user's socket is subscribed to the lobby's room again
-			socket.join(lobbyId);
-			if (lobbyId) {
-				io.to(lobbyId).emit('disconnectTimerEnded', userToken);
-			}
-
-			// Send an update to all members of the lobby about the reconnection
-			updateLobby(lobbyId, io);
-		}
-	}
+	// This ensures the user's socket is subscribed to the lobby's room again
+	socket.join(lobbyId);
+	updateUserSocketId(lobbyId, userToken, socket.id, io);
+	io.to(lobbyId).emit('disconnectTimerEnded', userToken);
+	activeGames[lobbyId]?.resync(socket);
 }
 
+/** Holds the seat for 10 seconds, so a reload or a dropped connection does not end the game. */
 function disconnect(socket, io) {
-	// Get the disconnecting user's userToken before the socketId changes
-	const disconnectingUser = findUserToken(socket.id);
-	// If there was a page reload, the disconnecting user would have been added to the disconnect queue.
-	if (disconnectingUser && disconnectQueue.includes(disconnectingUser)) {
-		// Emit to all clients in the lobby that the disconnect timer has started for this user
-		let lobbyId = findLobbyId(disconnectingUser);
-		if (lobbyId) {
-			io.to(lobbyId).emit('disconnectTimerStarted', {
-				userToken: disconnectingUser,
-				duration: 10,
-			});
-		}
-
-		setTimeout(() => {
-			// If the user has reconnected before the timeout finishes, then it won't trigger a disconnect
-			if (disconnectQueue.includes(disconnectingUser)) {
-				disconnectQueue.splice(disconnectQueue.indexOf(disconnectingUser), 1);
-				leaveLobby(socket, io);
-				if (lobbyId) {
-					io.to(lobbyId).emit('disconnectTimerEnded', disconnectingUser);
-				}
-			}
-		}, 10000); // Adjust the timeout duration as needed
-	} else {
-		// If the player closes the tab, then we want to immediately disconnect
-		leaveLobby(socket, io);
-	}
+	const userToken = findUserToken(socket.id);
+	if (!userToken) return;
+	io.to(findLobbyId(userToken)).emit('disconnectTimerStarted', { userToken, duration: 10 });
+	// A restored seat has a new socket id, so this only removes players who stayed away
+	setTimeout(() => leaveLobby(socket, io), 10000);
 }
 
 // Searches for a player in a lobby using their user token and returns the player object or null if not found.
@@ -292,7 +252,7 @@ function joinLobby(socket, { lobbyId, playerName, userToken }, io) {
 	const existingPlayer =
 		findPlayerInLobby(lobbyId, userToken) || lobby.members.some(({ id }) => id === socket.id);
 	if (existingPlayer) {
-		socket.emit('lobby_joined', { lobbyId }); // If player already in lobby, notify them.
+		socket.emit('lobby_joined', { lobbyId, gameMode: lobby.gameMode }); // If player already in lobby, notify them.
 		return;
 	}
 

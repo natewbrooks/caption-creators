@@ -147,6 +147,23 @@ class GameManager {
 		this.game.start();
 	}
 
+	/** Brings a player who reconnected back to the current moment. */
+	resync(socket) {
+		const notify = (event, data) => socket.emit('notify_players', { event, data });
+		const { gameData, roundData, phaseData } = this;
+		notify('game_start', { hostUserToken: gameData.hostUserToken, gameData, roundData, phaseData });
+		if (!this.gameActive) return notify('game_end');
+
+		const phase = this.game.rounds[this.currentRoundIndex].phases[this.currentPhaseIndex];
+		notify('round_start', { roundIndex: this.currentRoundIndex, multiplier: roundData.multiplier });
+		notify('phase_start', {
+			key: phase.key,
+			phaseIndex: this.currentPhaseIndex,
+			duration: phase.duration - phase.timeElapsed,
+		});
+		notify('users_finished', { usersFinished: this.usersFinishedCurrentPhase });
+	}
+
 	calculatePoints() {
 		this.updateRoundAndPhaseData();
 		const roundData = this.roundData;
@@ -387,6 +404,8 @@ class GameManager {
 		if (!playerData) {
 			return;
 		}
+		// A reload forgets that the player submitted, so ignore a second keyword
+		if (key === 'prompt' && this.usersFinishedCurrentPhase.includes(userToken)) return;
 
 		if (isFinished && !this.usersFinishedCurrentPhase.includes(userToken)) {
 			// Add player to finished if not in already

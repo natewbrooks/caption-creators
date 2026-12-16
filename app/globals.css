@@ -55,6 +55,11 @@
 }
 
 
+/* Round icons touch the edge of their box, which clips them */
+svg {
+  overflow: visible;
+}
+
 h1 {
   position: relative
 }
