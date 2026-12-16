@@ -12,6 +12,7 @@ import AutoSizer from 'react-virtualized-auto-sizer';
 import DropdownNotification from '@/app/components/game/modules/DropdownNotification';
 import { useSocket } from '@/app/contexts/SocketContext';
 import ActionAlertModal from '@/app/components/game/modules/ActionAlertModal';
+import ShareButton from '@/app/components/game/modules/ShareButton';
 import { FaWalking } from 'react-icons/fa';
 import { BiSolidTrafficCone } from 'react-icons/bi';
 import gameModesData from '@/server/game/gameModes.json';
@@ -123,14 +124,18 @@ function PlayerRow({ index, style, data }) {
 }
 
 /** A setting only the host sees. */
-const LobbyToggle = ({ label, checked = false, onChange }) => (
-	<label className='flex items-center justify-center gap-2 cursor-pointer text-white leading-none'>
+const LobbyToggle = ({ label, checked = false, disabled = false, onChange }) => (
+	<label
+		className={`flex items-center justify-center gap-2 text-white leading-none ${
+			disabled ? 'opacity-40' : 'cursor-pointer'
+		}`}>
 		<span className='relative w-4 h-4'>
 			<input
 				type='checkbox'
 				checked={checked}
+				disabled={disabled}
 				onChange={onChange}
-				className='block w-4 h-4 appearance-none cursor-pointer rounded-sm bg-white/20 checked:bg-green-300'
+				className='block w-4 h-4 appearance-none enabled:cursor-pointer rounded-sm bg-white/20 checked:bg-green-300'
 			/>
 			{checked && (
 				<FaCheck
@@ -309,8 +314,8 @@ export default function LobbyPage() {
 		}
 	};
 
-	const toggleSetting = (key) => {
-		const newSettings = { ...settings, [key]: !settings[key] };
+	const changeSetting = (key, value) => {
+		const newSettings = { ...settings, [key]: value };
 		setSettings(newSettings); // Responds right away, the server then confirms
 		socket.emit('update_settings', { lobbyId, userToken, settings: newSettings });
 	};
@@ -389,6 +394,7 @@ export default function LobbyPage() {
 							className='bg-dark p-2 rounded-full text-white sm:hover:opacity-50 sm:active:scale-95'>
 							<FaCopy size={18} />
 						</button>
+						<ShareButton lobbyId={lobbyId} />
 					</div>
 
 				</div>
@@ -477,19 +483,33 @@ export default function LobbyPage() {
 							</AutoSizer>
 						</div>
 						{userToken === hostUserToken && (
-							<div className='flex justify-center flex-wrap gap-x-6 pb-2 font-manga text-lg md:text-xl'>
+							<div className='flex justify-center items-center flex-wrap gap-x-4 sm:gap-x-6 gap-y-1 pb-2 font-manga text-lg md:text-xl'>
+								<label className='flex items-center gap-2 text-white leading-none'>
+									<span className='translate-y-0.5'>ROUNDS</span>
+									<select
+										value={settings.rounds}
+										onChange={(e) => changeSetting('rounds', Number(e.target.value))}
+										className='appearance-none cursor-pointer outline-none rounded-sm bg-green-300 text-dark text-center w-7 pt-0.5'>
+										{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
+											<option
+												key={count}
+												className='bg-dark text-white'>
+												{count}
+											</option>
+										))}
+									</select>
+								</label>
 								<LobbyToggle
 									label='SPECTATORS'
 									checked={settings.spectators}
-									onChange={() => toggleSetting('spectators')}
+									onChange={(e) => changeSetting('spectators', e.target.checked)}
 								/>
-								{settings.spectators && (
-									<LobbyToggle
-										label='SPECTATORS CAN VOTE'
-										checked={settings.spectatorVotes}
-										onChange={() => toggleSetting('spectatorVotes')}
-									/>
-								)}
+								<LobbyToggle
+									label='CAN VOTE'
+									checked={settings.spectators && settings.spectatorVotes}
+									disabled={!settings.spectators}
+									onChange={(e) => changeSetting('spectatorVotes', e.target.checked)}
+								/>
 							</div>
 						)}
 						<div className={`z-20`}>

@@ -54,6 +54,23 @@ const TransitionComponent = ({
 	console.log('NEXT PHASE NAME:', nextPhaseName);
 	console.log('usersFinished: ' + JSON.stringify(usersFinished));
 
+	const submittedCount = (color) => (
+		<div
+			className={`flex w-32 sm:w-40 aspect-square justify-center items-center gap-1 rounded-full ${color} font-sunny text-[3.5rem] sm:text-[4.5rem] leading-none text-white`}>
+			<h1
+				data-text={usersFinished.length}
+				className='-translate-y-3'>
+				{usersFinished.length}
+			</h1>
+			<h1 data-text='/'>/</h1>
+			<h1
+				data-text={players.length}
+				className='translate-y-3'>
+				{players.length}
+			</h1>
+		</div>
+	);
+
 	return (
 		<>
 			<div className={`relative flex flex-col w-full h-full `}>
@@ -89,30 +106,7 @@ const TransitionComponent = ({
 												</div>
 											</div>
 										</div>
-										<div
-											className={`flex flex-col w-full h-fit justify-center items-center bg-dark  p-1 rounded-full`}>
-											<div
-												className={`flex flex-col h-fit w-fit justify-center p-4 bg-green-300 items-center font-sunny text-8xl text-dark leading-none aspect-square rounded-full`}>
-												<div
-													className={`flex font-sunny text-[3rem] sm:text-[4rem] justify-center items-center h-fit w-full space-x-10 space-y-2`}>
-													<h1
-														data-text={`${usersFinished.length}`}
-														className={` -translate-y-10 translate-x-4  text-white`}>
-														{usersFinished.length}
-													</h1>
-													<h1
-														data-text={`/`}
-														className={` z-10 text-white`}>
-														/
-													</h1>{' '}
-													<h1
-														data-text={`${players.length}`}
-														className={` translate-y-10 -translate-x-4 text-white`}>
-														{players.length}
-													</h1>{' '}
-												</div>
-											</div>
-										</div>
+										{submittedCount('bg-green-300')}
 										<div className={`w-full justify-center items-center flex flex-col space-x-1`}>
 											<h1
 												data-text={`SUBMITTED THEIR ${prevPhaseKey.toUpperCase()} IN TIME.`}
@@ -140,30 +134,7 @@ const TransitionComponent = ({
 												</h1>
 											</div>
 										</div>
-										<div
-											className={`flex flex-col space-y-4 w-full h-fit justify-center items-center bg-dark p-1 rounded-full`}>
-											<div
-												className={`flex flex-col h-full w-fit justify-center p-4 bg-red-300 items-center font-sunny text-dark leading-none aspect-square rounded-full`}>
-												<div
-													className={`flex font-sunny text-[3rem] sm:text-[4rem] justify-center items-center h-full w-full space-x-10 space-y-2`}>
-													<h1
-														data-text={`${usersFinished.length}`}
-														className={` -translate-y-10 translate-x-4 z-10  text-white`}>
-														{usersFinished.length}
-													</h1>
-													<h1
-														data-text={`/`}
-														className={` z-10  text-white`}>
-														/
-													</h1>{' '}
-													<h1
-														data-text={`${players.length}`}
-														className={` translate-y-10 -translate-x-4 z-10 text-white`}>
-														{players.length}
-													</h1>{' '}
-												</div>
-											</div>
-										</div>
+										{submittedCount('bg-red-300')}
 										<div className={`w-full justify-center items-center flex flex-col space-x-1`}>
 											<h1
 												data-text={`SUBMITTED THEIR ${prevPhaseKey.toUpperCase()} IN TIME.`}

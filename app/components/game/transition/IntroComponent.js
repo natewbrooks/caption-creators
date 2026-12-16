@@ -55,9 +55,9 @@ const IntroComponent = ({
 					<div
 						className={`w-full h-full flex flex-col space-y-2 py-4 justify-between items-center`}>
 						<h1
-							data-text={`ROUND ${roundIndex + 1} OVERVIEW`}
+							data-text={`ROUND ${roundIndex + 1} OF ${gameData.rounds.length}`}
 							className={`font-sunny z-10 text-yellow-300 text-5xl md:text-6xl`}>
-							ROUND {roundIndex + 1} OVERVIEW
+							ROUND {roundIndex + 1} OF {gameData.rounds.length}
 						</h1>
 						<div
 							className={`p-2 ${randomBgColor} aspect-square rounded-full w-fit h-fit flex justify-center items-center flex-col`}>

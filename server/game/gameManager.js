@@ -18,7 +18,7 @@ const BONUSES = {
 };
 
 class GameManager {
-	constructor({ lobbyId, io, players, hostUserToken, gameMode = 'Standard', saveScores }) {
+	constructor({ lobbyId, io, players, hostUserToken, gameMode = 'Standard', rounds, saveScores }) {
 		this.lobbyId = lobbyId;
 		this.io = io;
 		this.players = players;
@@ -35,7 +35,7 @@ class GameManager {
 		this.previewsDuration = 0;
 
 		this.gameMode = gameMode;
-		this.gameModeConfig = this.initGameConfig(gameMode);
+		this.gameModeConfig = this.initGameConfig(gameMode, rounds);
 		this.gameData = {
 			gameMode: gameMode,
 			lobbyId: lobbyId,
@@ -66,13 +66,24 @@ class GameManager {
 		this.currentPhaseIndex = 0;
 	}
 
-	initGameConfig(gameMode) {
+	/** Extra rounds repeat the last one, each worth more. Alone there is nobody else's video to preview. */
+	initGameConfig(gameMode, rounds) {
 		const mode = gameModeConfig.gameModes.find((mode) => mode.name === gameMode);
 		if (!mode) {
 			throw new Error(`Game mode '${gameMode}' not found`);
 		}
 
-		return mode;
+		const last = mode.rounds.length - 1;
+		return {
+			...mode,
+			rounds: Array.from({ length: rounds ?? mode.rounds.length }, (_, i) => {
+				const { multiplier, phases } = mode.rounds[Math.min(i, last)];
+				return {
+					multiplier: multiplier + Math.max(0, i - last) * 0.5,
+					phases: phases.filter(({ key }) => key !== 'preview' || this.players.length > 1),
+				};
+			}),
+		};
 	}
 
 	initGameData() {

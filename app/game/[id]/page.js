@@ -16,6 +16,7 @@ import OutroComponent from '@/app/components/game/transition/OutroComponent';
 import GameResultsComponent from '@/app/components/game/transition/GameResultsComponent';
 import PreviewComponent from '@/app/components/game/content/PreviewComponent';
 import ActionAlertModal from '@/app/components/game/modules/ActionAlertModal';
+import ShareButton from '@/app/components/game/modules/ShareButton';
 
 /** Shows how many people are watching, or that you are one of them. */
 const SpectatorLabel = ({ isSpectator, count }) =>
@@ -289,6 +290,7 @@ export default function GamePage() {
 							isSpectator={isSpectator}
 							count={spectatorCount}
 						/>
+						{settings.spectators && <ShareButton lobbyId={lobbyId} />}
 					</div>
 					<div className='flex w-full justify-center xs:justify-end whitespace-nowrap text-nowrap items-center'>
 						<div className={`w-fit p-1 mr-1 rounded-full bg-dark -translate-y-[0.15rem]`}>
@@ -312,11 +314,12 @@ export default function GamePage() {
 				</div>
 				<div
 					className={`relative hidden md:flex flex-col w-fit xs:mb-4 lg:mb-8 justify-center items-center`}>
-					<div className='absolute left-full ml-4'>
+					<div className='absolute left-full ml-4 flex items-center space-x-2'>
 						<SpectatorLabel
 							isSpectator={isSpectator}
 							count={spectatorCount}
 						/>
+						{settings.spectators && <ShareButton lobbyId={lobbyId} />}
 					</div>
 					<div className='flex w-full justify-center items-center space-x-2'>
 						<h1

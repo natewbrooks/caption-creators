@@ -85,6 +85,33 @@ body {
       rgb(var(--background-end-rgb))) rgb(var(--background-start-rgb)); */
 }
 
+/* The striped bars of the clapperboard popup. The background color shows between the stripes. */
+.clapper {
+  height: 28px;
+  background-image: repeating-linear-gradient(115deg, rgb(var(--dark)) 0 28px, transparent 28px 56px);
+  border: 2px solid rgb(var(--darkAccent));
+}
+
+.clapper-top {
+  border-radius: 6px 6px 0 0;
+  transform-origin: 0 100%;
+  background-image: repeating-linear-gradient(65deg, rgb(var(--dark)) 0 28px, transparent 28px 56px);
+  animation: clap 0.5s ease-in both;
+}
+
+.clapper-loop {
+  animation: clap 0.8s ease-in infinite alternate;
+}
+
+@keyframes clap {
+  from {
+    transform: rotate(-14deg);
+  }
+  80%, to {
+    transform: rotate(0);
+  }
+}
+
 /* The tilted note on the home page title, like the one in Minecraft */
 .splash {
   z-index: 1;
@@ -99,7 +126,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash {
+  .splash,
+  .clapper-top {
     animation: none;
   }
 }
