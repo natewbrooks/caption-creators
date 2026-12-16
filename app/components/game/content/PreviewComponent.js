@@ -65,14 +65,16 @@ const PreviewComponent = ({
 				/>
 			</div>
 			<div className='flex space-x-2 w-full p-2 bg-dark rounded-b-md border-2 border-darkAccent'>
-				<div className='w-1/4'>
-					<GameButton
-						color='yellow'
-						label='Previous video'
-						onClick={() => step(-1)}>
-						<FaChevronLeft className='mx-auto' />
-					</GameButton>
-				</div>
+				{assignments.length > 1 && (
+					<div className='w-1/4'>
+						<GameButton
+							color='yellow'
+							label='Previous video'
+							onClick={() => step(-1)}>
+							<FaChevronLeft className='mx-auto' />
+						</GameButton>
+					</div>
+				)}
 				{!isSpectator && (
 					<GameButton
 						color={done ? 'yellow' : 'green'}
@@ -80,14 +82,16 @@ const PreviewComponent = ({
 						{done ? `NOT DONE (${usersFinished.length}/${players.length})` : 'DONE'}
 					</GameButton>
 				)}
-				<div className={isSpectator ? 'w-3/4' : 'w-1/4'}>
-					<GameButton
-						color='yellow'
-						label='Next video'
-						onClick={() => step(1)}>
-						<FaChevronRight className='mx-auto' />
-					</GameButton>
-				</div>
+				{assignments.length > 1 && (
+					<div className={isSpectator ? 'w-3/4' : 'w-1/4'}>
+						<GameButton
+							color='yellow'
+							label='Next video'
+							onClick={() => step(1)}>
+							<FaChevronRight className='mx-auto' />
+						</GameButton>
+					</div>
+				)}
 			</div>
 		</div>
 	);

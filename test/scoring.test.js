@@ -114,3 +114,19 @@ test('does not wait for players who are away', () => {
 	assert.strictEqual(game.roundData.videoAssignments[0].video, 'x');
 	game.stop();
 });
+
+test('the host sets the number of rounds, and later ones are worth more', () => {
+	const game = (players, rounds) =>
+		new GameManager({ lobbyId: 'x', io: {}, players: players.map((userToken) => ({ userToken })), rounds });
+	const { rounds } = game(['a', 'b'], 5).gameModeConfig;
+	assert.deepEqual(rounds.map(({ multiplier }) => multiplier), [1, 1.5, 2, 2.5, 3]);
+	assert.equal(game(['a', 'b'], 1).gameModeConfig.rounds.length, 1);
+});
+
+test('only a game with others has a preview', () => {
+	const hasPreview = (players) =>
+		new GameManager({ lobbyId: 'x', io: {}, players: players.map((userToken) => ({ userToken })) })
+			.gameModeConfig.rounds.some(({ phases }) => phases.some(({ key }) => key === 'preview'));
+	assert.equal(hasPreview(['a']), false);
+	assert.equal(hasPreview(['a', 'b']), true);
+});

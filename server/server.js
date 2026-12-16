@@ -17,6 +17,7 @@ const SEAT_HELD_FOR = 15 * 60 * 1000;
 const EMPTY_LOBBY_HELD_FOR = 5 * 60 * 1000; // When everyone in it is away
 const MAX_PLAYERS = 9;
 const MAX_SPECTATORS = 20;
+const MAX_ROUNDS = 8; // Matches the options in the lobby
 
 const port = process.env.PORT || 3000;
 const dev = process.env.NODE_ENV !== 'production';
@@ -124,6 +125,7 @@ function startWhenLoaded(lobbyId, io) {
 		players: lobby.members,
 		hostUserToken: lobby.hostUserToken,
 		gameMode: lobby.gameMode,
+		rounds: lobby.settings.rounds,
 		saveScores: (finalScores) => saveScores(lobby.members, finalScores, io),
 	});
 	activeGames[lobbyId].startNewGame();
@@ -253,7 +255,7 @@ function createLobby(socket, { hostUserToken, playerName }, io) {
 			hostUserToken: hostUserToken, // Store the host's user token.
 			creator: hostUserToken,
 			gameMode: 'Standard',
-			settings: { spectators: true, spectatorVotes: false },
+			settings: { spectators: true, spectatorVotes: false, rounds: 3 },
 			starting: false, // Whether players are loading the game page
 			gamePageLoaded: [], // Store array of players who have successfully loaded game page
 			members: [
@@ -511,13 +513,16 @@ function setGameMode(socket, { lobbyId, userToken, gameMode }, io) {
 	}
 }
 
-/** Changes who may watch. Only the host can. */
+/** Changes who may watch and how long the game is. Only the host can. */
 function updateSettings({ lobbyId, userToken, settings }, io) {
 	const lobby = lobbies[lobbyId];
 	if (userToken !== lobby.hostUserToken) return;
+	const rounds = settings?.rounds;
+	const validRounds = Number.isInteger(rounds) && rounds >= 1 && rounds <= MAX_ROUNDS;
 	lobby.settings = {
 		spectators: Boolean(settings?.spectators),
 		spectatorVotes: Boolean(settings?.spectators && settings.spectatorVotes),
+		rounds: validRounds ? rounds : lobby.settings.rounds,
 	};
 	updateLobby(lobbyId, io);
 }
