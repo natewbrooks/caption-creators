@@ -13,6 +13,7 @@ const BONUSES = {
 	matchmaker: 75, // Found the video that won
 	comeback: 150, // Won the round from last place
 	pityParty: 10, // No votes at all
+	noVote: -100, // Did not vote
 	winner: 200,
 	consistency: 50, // Per win in a row, from the second one
 };
@@ -228,7 +229,8 @@ class GameManager {
 			};
 
 			const others = players.filter((player) => player.userToken !== userToken);
-			if (selfVotes === 0) award(userToken, 'selfless');
+			if (!Object.values(ownVote).some(Boolean)) award(userToken, 'noVote');
+			else if (selfVotes === 0) award(userToken, 'selfless');
 			if (votes > players.length / 2) award(userToken, 'majority');
 			if (votes === 0) award(userToken, 'pityParty');
 			if (isGroup && fromPlayers.filter(Boolean).length === others.length) award(userToken, 'diversity');

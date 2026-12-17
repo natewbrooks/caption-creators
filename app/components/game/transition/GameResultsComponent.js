@@ -429,6 +429,7 @@ const GameResultsComponent = ({
 					header={hostActionHeader}
 					subtext={hostActionSubtext}
 					Icon={FaHourglass}
+					isDelayed
 				/>
 			)}
 		</>

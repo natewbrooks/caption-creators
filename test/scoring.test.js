@@ -130,3 +130,11 @@ test('voting lasts a minute for each player', () => {
 	assert.equal(phases.find(({ key }) => key === 'vote').duration, 180);
 	assert.equal(phases.find(({ key }) => key === 'caption').duration, 80);
 });
+
+test('takes points from players who did not vote', () => {
+	const { game } = play({ a: { b: 5 }, b: {} });
+	const { scores } = game.gameData.rounds[0];
+	assert.strictEqual(scores.b.bonuses.noVote.pts, -100);
+	assert.ok(!bonuses(game, 'b').includes('selfless'));
+	assert.ok(!bonuses(game, 'a').includes('noVote'));
+});
