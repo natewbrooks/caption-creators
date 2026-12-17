@@ -87,27 +87,37 @@ body {
 
 /* The striped bars of the clapperboard popup. The background color shows between the stripes. */
 .clapper {
-  height: 28px;
-  background-image: repeating-linear-gradient(115deg, rgb(var(--dark)) 0 28px, transparent 28px 56px);
+  height: 20px;
+  background-image: repeating-linear-gradient(115deg, rgb(var(--dark)) 0 20px, transparent 20px 40px);
   border: 2px solid rgb(var(--darkAccent));
 }
 
 .clapper-top {
   border-radius: 6px 6px 0 0;
   transform-origin: 0 100%;
-  background-image: repeating-linear-gradient(65deg, rgb(var(--dark)) 0 28px, transparent 28px 56px);
-  animation: clap 0.2s ease-in both;
+  background-image: repeating-linear-gradient(65deg, rgb(var(--dark)) 0 20px, transparent 20px 40px);
+  animation: clap 0.2s ease-in 0.1s both;
 }
 
-.clapper-loop {
-  animation: clap 0.35s ease-in infinite alternate;
+.popup-delayed {
+  animation: popup-in 0.15s 0.8s both;
+}
+
+.popup-delayed .clapper-top {
+  animation-delay: 0.9s;
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes clap {
   from {
     transform: rotate(-14deg);
   }
-  80%, to {
+  to {
     transform: rotate(0);
   }
 }

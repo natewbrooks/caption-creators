@@ -372,6 +372,7 @@ export default function LobbyPage() {
 					header={'HOST STARTED GAME'}
 					subtext={'MOVING TO PAGE...'}
 					Icon={FaWalking}
+					isDelayed
 				/>
 			)}
 			<div

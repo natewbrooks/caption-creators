@@ -16,6 +16,7 @@ const BonusesScroll = ({ playerScoreData, index }) => {
 		quickDraw: 'QUICK DRAW BONUS',
 		matchmaker: 'MATCHMAKER BONUS',
 		comeback: 'COMEBACK BONUS',
+		noVote: 'DID NOT VOTE',
 	};
 
 	return (
@@ -37,7 +38,8 @@ const BonusesScroll = ({ playerScoreData, index }) => {
 										key={bonusKey}
 										className={``}>
 										<>
-											{bonusDescriptions[bonusKey]} +{bonusData.pts}
+											{bonusDescriptions[bonusKey]} {bonusData.pts > 0 && '+'}
+											{bonusData.pts}
 										</>
 									</p>
 								)

@@ -254,6 +254,7 @@ export default function GamePage() {
 						subtext={`MORE TO LOAD PAGE`}
 						Icon={FaHourglassStart}
 						bgColorClass={`bg-yellow-300`}
+						isDelayed
 					/>
 				)
 			)}

@@ -93,11 +93,9 @@ const OutroComponent = ({ players, roundScoreData, roundIndex, roundMultiplier }
 
 	useEffect(() => {
 		// Create an array of player scores sorted by ptsEarned
-		const sortedScores = Object.entries(roundScoreData).sort((a, b) => {
-			const ptsEarnedA = a[1]?.pts?.total || 0;
-			const ptsEarnedB = b[1]?.pts?.total || 0;
-			return ptsEarnedB - ptsEarnedA;
-		});
+		const sortedScores = Object.entries(roundScoreData)
+			.filter(([key]) => key !== 'winner')
+			.sort(([, a], [, b]) => b.pts.total - a.pts.total);
 
 		setSortedPlayerScores(sortedScores);
 		setHasRoundScoreData(Object.keys(roundScoreData).length > 0);
@@ -133,7 +131,7 @@ const OutroComponent = ({ players, roundScoreData, roundIndex, roundMultiplier }
 								<List
 									width={width}
 									height={height}
-									itemCount={players.length}
+									itemCount={sortedPlayerScores.length}
 									itemSize={120}
 									itemData={{
 										roundMultiplier,
