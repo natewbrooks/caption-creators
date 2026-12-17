@@ -450,6 +450,36 @@ export default function LobbyPage() {
 						<span className={`text-green-300`}>~</span>
 					</h1>
 				</div>
+				{userToken === hostUserToken && !showEntryPrompt && (
+					<div className='flex justify-center items-center gap-x-3 sm:gap-x-6 w-fit mx-auto px-2 py-1 rounded-md bg-dark font-manga whitespace-nowrap text-base sm:text-lg md:text-xl'>
+						<label className='flex items-center gap-2 text-white leading-none'>
+							<span className='translate-y-0.5'>ROUNDS</span>
+							<select
+								value={settings.rounds}
+								onChange={(e) => changeSetting('rounds', Number(e.target.value))}
+								className='appearance-none cursor-pointer outline-none rounded-sm bg-green-300 text-dark text-center text-base w-[18px] h-[18px]'>
+								{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
+									<option
+										key={count}
+										className='bg-dark text-white'>
+										{count}
+									</option>
+								))}
+							</select>
+						</label>
+						<LobbyToggle
+							label='SPECTATORS'
+							checked={settings.spectators}
+							onChange={(e) => changeSetting('spectators', e.target.checked)}
+						/>
+						<LobbyToggle
+							label='CAN VOTE'
+							checked={settings.spectators && settings.spectatorVotes}
+							disabled={!settings.spectators}
+							onChange={(e) => changeSetting('spectatorVotes', e.target.checked)}
+						/>
+					</div>
+				)}
 			</div>
 
 			{!showEntryPrompt || spectators.some((s) => s.userToken === userToken) ? (
@@ -483,36 +513,6 @@ export default function LobbyPage() {
 								)}
 							</AutoSizer>
 						</div>
-						{userToken === hostUserToken && (
-							<div className='flex justify-center items-center flex-wrap gap-x-4 sm:gap-x-6 gap-y-1 pb-2 font-manga text-lg md:text-xl'>
-								<label className='flex items-center gap-2 text-white leading-none'>
-									<span className='translate-y-0.5'>ROUNDS</span>
-									<select
-										value={settings.rounds}
-										onChange={(e) => changeSetting('rounds', Number(e.target.value))}
-										className='appearance-none cursor-pointer outline-none rounded-sm bg-green-300 text-dark text-center w-7 pt-0.5'>
-										{[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
-											<option
-												key={count}
-												className='bg-dark text-white'>
-												{count}
-											</option>
-										))}
-									</select>
-								</label>
-								<LobbyToggle
-									label='SPECTATORS'
-									checked={settings.spectators}
-									onChange={(e) => changeSetting('spectators', e.target.checked)}
-								/>
-								<LobbyToggle
-									label='CAN VOTE'
-									checked={settings.spectators && settings.spectatorVotes}
-									disabled={!settings.spectators}
-									onChange={(e) => changeSetting('spectatorVotes', e.target.checked)}
-								/>
-							</div>
-						)}
 						<div className={`z-20`}>
 							{userToken === hostUserToken ? (
 								<div
