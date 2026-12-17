@@ -192,18 +192,17 @@ function stepAway(socket, io) {
 /** Lets the others go on without a player, who can still come back. */
 function stopWaitingFor(lobbyId, seat, io) {
 	seat.idle = true;
-	updateHost(lobbies[lobbyId]);
 	updateLobby(lobbyId, io);
 	startWhenLoaded(lobbyId, io);
 	activeGames[lobbyId]?.skipIfDone();
 }
 
-/** Passes the host role on when the host is gone. */
+/** Passes the host role on while the host is away. */
 function updateHost(lobby) {
 	const isHost = ({ userToken }) => userToken === lobby.hostUserToken;
-	if (lobby.members.some((member) => isHost(member) && !member.idle)) return;
+	if (lobby.members.some((member) => isHost(member) && !member.away)) return;
 	const next =
-		lobby.members.find((member) => !member.idle) ?? lobby.members.find(isHost) ?? lobby.members[0];
+		lobby.members.find((member) => !member.away) ?? lobby.members.find(isHost) ?? lobby.members[0];
 	lobby.hostUserToken = next.userToken;
 }
 
@@ -402,6 +401,7 @@ function updateLobby(lobbyId, io) {
 	const lobby = lobbies[lobbyId];
 	const game = activeGames[lobbyId];
 	if (!lobby) return; // Do nothing if the lobby doesn't exist.
+	updateHost(lobby);
 	io.to(lobbyId).emit('update_lobby', {
 		members: lobby.members,
 		spectators: lobby.spectators,
@@ -452,7 +452,6 @@ function removeSeat(lobbyId, seat, io) {
 		return;
 	}
 
-	updateHost(lobby);
 	if (seats === lobby.members) activeGames[lobbyId]?.removePlayer(seat.userToken);
 	updateLobby(lobbyId, io); // Update all clients with the new lobby details.
 	startWhenLoaded(lobbyId, io);

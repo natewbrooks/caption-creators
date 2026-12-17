@@ -112,19 +112,6 @@ const VotingComponent = ({
 		setCurrentUserDisplayed(tokens[(index + offset + tokens.length) % tokens.length]);
 	};
 
-	/** Alone there is no other video to go to. */
-	const arrow = (offset, label, Icon) =>
-		roundData.videoAssignments?.length > 1 && (
-			<div className='w-12 sm:w-16 shrink-0'>
-				<GameButton
-					color='yellow'
-					label={label}
-					onClick={() => step(offset)}>
-					<Icon className='mx-auto' />
-				</GameButton>
-			</div>
-		);
-
 	return (
 		<>
 			<div className={`relative flex flex-col w-full h-full justify-between items-center `}>
@@ -159,12 +146,27 @@ const VotingComponent = ({
 
 				<VideoEmbed url={currentVideoDisplayed} />
 				<div
-					className={`flex z-20 bg-dark border-2 border-darkAccent rounded-b-md p-2 gap-2 h-fit w-full`}>
-					{arrow(-1, 'Previous video', FaChevronLeft)}
-					<div className='min-w-0 break-words rounded-md font-manga text-white text-2xl text-center bg-darkAccent w-full p-2 md:p-3'>
+					className={`flex flex-col z-20 bg-dark border-2 border-darkAccent rounded-b-md p-2 gap-2 h-fit w-full`}>
+					<div className='break-words rounded-md font-manga text-white text-2xl text-center bg-darkAccent w-full p-2 md:p-3'>
 						{caption ?? 'NO CAPTION SUBMITTED'}
 					</div>
-					{arrow(1, 'Next video', FaChevronRight)}
+					{/* Alone there is no other video to go to */}
+					{roundData.videoAssignments?.length > 1 && (
+						<div className='flex gap-2'>
+							<GameButton
+								color='yellow'
+								label='Previous video'
+								onClick={() => step(-1)}>
+								<FaChevronLeft className='mx-auto' />
+							</GameButton>
+							<GameButton
+								color='yellow'
+								label='Next video'
+								onClick={() => step(1)}>
+								<FaChevronRight className='mx-auto' />
+							</GameButton>
+						</div>
+					)}
 				</div>
 
 				{canVote && (
