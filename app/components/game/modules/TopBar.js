@@ -1,4 +1,5 @@
 import BackButton from './BackButton';
+import MusicControls from './MusicControls';
 import UserDisplay from './UserDisplay';
 
 export default function TopBar({ userOnClickEnabled, backButtonGoHome, backButtonText, children }) {
@@ -9,6 +10,7 @@ export default function TopBar({ userOnClickEnabled, backButtonGoHome, backButto
 				text={backButtonText}
 			/>
 			<div className='flex items-center gap-2'>
+				<MusicControls />
 				{children}
 				<UserDisplay onClickEnabled={userOnClickEnabled} />
 			</div>

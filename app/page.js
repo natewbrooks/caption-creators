@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { FaArrowRight, FaTrophy } from 'react-icons/fa6';
+import MusicControls from './components/game/modules/MusicControls';
 import UserDisplay from './components/game/modules/UserDisplay';
 import { useAuth } from '@/app/contexts/UserAuthContext';
 import { useSocket } from '@/app/contexts/SocketContext';
@@ -71,10 +72,13 @@ export default function Home() {
 						LEADERBOARD
 					</h1>
 				</div>
-				<UserDisplay
-					onClickEnabled={true}
-					showLoginOption={true}
-				/>
+				<div className='flex items-center gap-3'>
+					<MusicControls />
+					<UserDisplay
+						onClickEnabled={true}
+						showLoginOption={true}
+					/>
+				</div>
 			</div>
 			<div className='relative h-fit flex flex-col items-center justify-start  leading-none  pb-2'>
 				<div className={`relative flex items-center justify-center text-center mt-[3vh] md:mt-0 mb-5 md:mb-0`}>
