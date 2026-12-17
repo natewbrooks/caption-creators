@@ -4,6 +4,7 @@ import './globals.css';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { UserAuthProvider } from '@/app/contexts/UserAuthContext';
 import { SocketProvider } from '@/app/contexts/SocketContext';
+import { MusicProvider } from '@/app/contexts/MusicContext';
 
 // export const metadata = {
 // 	title: 'Caption Creators',
@@ -91,7 +92,9 @@ export default function RootLayout({ children }) {
 						<div className={`${isPageLoaded ? 'backgroundOffset' : ''}`}></div>
 					</div>
 					<SocketProvider>
-						<UserAuthProvider>{children}</UserAuthProvider>
+						<UserAuthProvider>
+							<MusicProvider>{children}</MusicProvider>
+						</UserAuthProvider>
 					</SocketProvider>
 				</body>
 			</HelmetProvider>

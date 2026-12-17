@@ -15,6 +15,7 @@ import IntroComponent from '@/app/components/game/transition/IntroComponent';
 import OutroComponent from '@/app/components/game/transition/OutroComponent';
 import GameResultsComponent from '@/app/components/game/transition/GameResultsComponent';
 import ActionAlertModal from '@/app/components/game/modules/ActionAlertModal';
+import MusicControls from '@/app/components/game/modules/MusicControls';
 import ShareButton from '@/app/components/game/modules/ShareButton';
 
 /** Shows how many people are watching, or that you are one of them. */
@@ -283,6 +284,7 @@ export default function GamePage() {
 							count={spectatorCount}
 						/>
 						{settings.spectators && <ShareButton lobbyId={lobbyId} />}
+						<MusicControls />
 					</div>
 					<div className='flex w-full justify-center xs:justify-end whitespace-nowrap text-nowrap items-center'>
 						<div className={`w-fit p-1 mr-1 rounded-full bg-dark -translate-y-[0.15rem]`}>

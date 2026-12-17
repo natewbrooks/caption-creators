@@ -1,8 +1,16 @@
+import { useEffect } from 'react';
 import YouTube from 'react-youtube';
 import getYouTubeId from 'get-youtube-id';
+import { useMusic } from '@/app/contexts/MusicContext';
 
 const VideoEmbed = ({ url }) => {
 	const videoId = url && getYouTubeId(url);
+	const { setIsVideoOn } = useMusic();
+
+	useEffect(() => {
+		setIsVideoOn(true);
+		return () => setIsVideoOn(false);
+	}, []);
 
 	return (
 		<div

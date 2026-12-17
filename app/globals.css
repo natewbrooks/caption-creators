@@ -85,6 +85,47 @@ body {
       rgb(var(--background-end-rgb))) rgb(var(--background-start-rgb)); */
 }
 
+/* The music volume. The filled part is yellow up to the thumb. */
+.volume {
+  appearance: none;
+  height: 24px;
+  background: none;
+  cursor: pointer;
+}
+
+.volume::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  outline: 2px solid rgb(var(--dark));
+  background: linear-gradient(to right, #fde047 var(--level), rgb(var(--darkAccent)) var(--level));
+}
+
+.volume::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  outline: 2px solid rgb(var(--dark));
+  background: linear-gradient(to right, #fde047 var(--level), rgb(var(--darkAccent)) var(--level));
+}
+
+.volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -4px;
+  border: 3px solid rgb(var(--dark));
+  border-radius: 50%;
+  background: white;
+}
+
+.volume::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 3px solid rgb(var(--dark));
+  border-radius: 50%;
+  background: white;
+}
+
 /* The striped bars of the clapperboard popup. The background color shows between the stripes. */
 .clapper {
   height: 20px;

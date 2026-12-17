@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/app/contexts/UserAuthContext.js';
 import BackButton from '../components/game/modules/BackButton.js';
+import MusicControls from '../components/game/modules/MusicControls';
 import { FaEye, FaEyeSlash } from 'react-icons/fa6';
 import { getPasswordStrength, MIN_PASSWORD } from './passwordStrength.js';
 
@@ -47,10 +48,13 @@ export default function RegisterPage() {
 
 	return (
 		<div className={`w-full h-full flex flex-col`}>
-			<BackButton
-				goHome={false}
-				text={'RETURN'}
-			/>
+			<div className='flex w-full justify-between items-center'>
+				<BackButton
+					goHome={false}
+					text={'RETURN'}
+				/>
+				<MusicControls />
+			</div>
 
 			<div className='w-full h-full min-h-0 overflow-y-auto p-1 flex'>
 				<div

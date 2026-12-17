@@ -3,6 +3,7 @@ import { useAuth } from '@/app/contexts/UserAuthContext';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import BackButton from '../components/game/modules/BackButton';
+import MusicControls from '../components/game/modules/MusicControls';
 import { FaArrowRight, FaEyeSlash, FaEye, FaXmark } from 'react-icons/fa6';
 
 export default function ProfilePage() {
@@ -57,10 +58,13 @@ export default function ProfilePage() {
 
 	return (
 		<div className='w-full h-full flex flex-col'>
-			<BackButton
-				goHome={false}
-				text={'RETURN'}
-			/>
+			<div className='flex w-full justify-between items-center'>
+				<BackButton
+					goHome={false}
+					text={'RETURN'}
+				/>
+				<MusicControls />
+			</div>
 			<div className='w-full h-full flex flex-col justify-center items-center'>
 				{currentUser ? (
 					<div className='flex flex-col items-center w-full h-full md:w-[80%] lg:w-[70%] py-4'>
