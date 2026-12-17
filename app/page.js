@@ -95,8 +95,8 @@ export default function Home() {
 					className={`mx-2 md:mx-0 bg-dark outline outline-2  outline-darkAccent max-w-[360px] md:max-w-[520px] lg:max-w-[600px] px-2 sm:px-4 py-1 rounded-md font-manga text-[min(1.2rem,4.7vw)] md:text-[1.25rem] lg:text-[1.55rem] text-yellow-300 text-center whitespace-normal`}>
 					HOW TO PLAY:{' '}
 					<span className={`text-white`}>
-						SUBMIT KEYWORDS TO GENERATE A VIDEO. CAPTION YOUR RANDOMLY ASSIGNED VIDEO. PREVIEW OTHER
-						ASSIGNED VIDEOS. DISTRIBUTE VOTES ON THE FUNNIEST CAPTIONS!
+						SUBMIT KEYWORDS TO GENERATE A VIDEO. CAPTION YOUR RANDOMLY ASSIGNED VIDEO. WATCH THEM
+						ALL AND VOTE FOR THE FUNNIEST CAPTIONS!
 					</span>
 				</span>
 			</div>

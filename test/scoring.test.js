@@ -123,10 +123,10 @@ test('the host sets the number of rounds, and later ones are worth more', () => 
 	assert.equal(game(['a', 'b'], 1).gameModeConfig.rounds.length, 1);
 });
 
-test('only a game with others has a preview', () => {
-	const hasPreview = (players) =>
-		new GameManager({ lobbyId: 'x', io: {}, players: players.map((userToken) => ({ userToken })) })
-			.gameModeConfig.rounds.some(({ phases }) => phases.some(({ key }) => key === 'preview'));
-	assert.equal(hasPreview(['a']), false);
-	assert.equal(hasPreview(['a', 'b']), true);
+test('voting lasts a minute for each player', () => {
+	const game = new GameManager({ lobbyId: 'x', io, players: [{ userToken: 'a' }, { userToken: 'b' }, { userToken: 'c' }] });
+	game.initGameData();
+	const { phases } = game.gameData.rounds[0];
+	assert.equal(phases.find(({ key }) => key === 'vote').duration, 180);
+	assert.equal(phases.find(({ key }) => key === 'caption').duration, 80);
 });

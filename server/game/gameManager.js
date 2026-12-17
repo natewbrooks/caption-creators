@@ -32,7 +32,6 @@ class GameManager {
 		this.currentPhaseIndex = 0;
 		this.usersFinishedCurrentPhase = [];
 		this.transitionPhaseKeys = ['transition', 'intro', 'outro'];
-		this.previewsDuration = 0;
 
 		this.gameMode = gameMode;
 		this.gameModeConfig = this.initGameConfig(gameMode, rounds);
@@ -66,7 +65,7 @@ class GameManager {
 		this.currentPhaseIndex = 0;
 	}
 
-	/** Extra rounds repeat the last one, each worth more. Alone there is nobody else's video to preview. */
+	/** Extra rounds repeat the last one, each worth more. */
 	initGameConfig(gameMode, rounds) {
 		const mode = gameModeConfig.gameModes.find((mode) => mode.name === gameMode);
 		if (!mode) {
@@ -80,7 +79,7 @@ class GameManager {
 				const { multiplier, phases } = mode.rounds[Math.min(i, last)];
 				return {
 					multiplier: multiplier + Math.max(0, i - last) * 0.5,
-					phases: phases.filter(({ key }) => key !== 'preview' || this.players.length > 1),
+					phases,
 				};
 			}),
 		};
@@ -94,16 +93,11 @@ class GameManager {
 
 		this.gameModeConfig.rounds.forEach((roundConfig, roundIndex) => {
 			const phaseData = roundConfig.phases.map((phaseConfig) => {
-				const phaseDuration = phaseConfig.duration;
-				let totalPreviewDuration;
-				if (phaseConfig.key === 'preview') {
-					totalPreviewDuration = phaseDuration * this.players.length;
-				}
-
 				return {
 					name: phaseConfig.name,
 					key: phaseConfig.key,
-					duration: phaseConfig.key === 'preview' ? totalPreviewDuration : phaseDuration,
+					// Enough time to watch every player's video
+					duration: phaseConfig.duration * (phaseConfig.key === 'vote' ? this.players.length : 1),
 					options: phaseConfig.options,
 					userData: this.players.map((player) => ({
 						userToken: player.userToken,
