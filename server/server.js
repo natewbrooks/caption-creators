@@ -126,16 +126,17 @@ function startWhenLoaded(lobbyId, io) {
 		hostUserToken: lobby.hostUserToken,
 		gameMode: lobby.gameMode,
 		rounds: lobby.settings.rounds,
-		saveScores: (finalScores) => saveScores(lobby.members, finalScores, io),
+		saveScores: (finalScores) => saveScores(lobby, finalScores, io),
 	});
 	activeGames[lobbyId].startNewGame();
 }
 
 /** Adds final scores to the accounts behind each seat. An account in several seats gets its best score once. */
-function saveScores(players, finalScores, io) {
+function saveScores({ members, accounts }, finalScores, io) {
 	const best = {};
-	players.forEach(({ id, userToken }) => {
-		const userId = io.sockets.sockets.get(id)?.data.userId;
+	members.forEach(({ id, userToken }) => {
+		const socket = io.sockets.sockets.get(id);
+		const userId = socket ? socket.data.userId : accounts[userToken];
 		if (userId) best[userId] = Math.max(best[userId] ?? 0, finalScores[userToken].pts.total);
 	});
 	Object.entries(best).forEach(([userId, points]) => {
@@ -175,6 +176,7 @@ function stepAway(socket, io) {
 	findSeats(socket).forEach(([lobbyId, seat]) => {
 		const since = Date.now();
 		seat.away = since;
+		lobbies[lobbyId].accounts[seat.userToken] = socket.data.userId;
 		updateLobby(lobbyId, io);
 
 		const whenStillAway = (delay, callback) =>
@@ -269,6 +271,7 @@ function createLobby(socket, { hostUserToken, playerName }, io) {
 			avatars: range,
 			takenAvatars: {},
 			secrets: { [hostUserToken]: socket.handshake.auth.secret }, // Never sent to clients
+			accounts: {}, // Of players whose connection dropped, so they still earn points
 		};
 		socket.join(lobbyId); // Add the host's socket to the lobby room.
 		updateLobby(lobbyId, io); // Update all clients with the new lobby details.

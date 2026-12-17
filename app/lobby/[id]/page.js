@@ -166,7 +166,7 @@ export default function LobbyPage() {
 	const [hasGameStarted, setHasGameStarted] = useState(false);
 	const [error, setError] = useState('');
 	const [lobbyError, setLobbyError] = useState('');
-	const { currentUser } = useAuth();
+	const { currentUser, loading } = useAuth();
 	const router = useRouter();
 
 	useEffect(() => {
@@ -195,7 +195,7 @@ export default function LobbyPage() {
 			socket.emit('fetch_lobby_details', { lobbyId });
 		};
 		const openGame = () => router.replace(`/game/${lobbyId}`);
-		if (lobbyId && socket) {
+		if (lobbyId && socket && !loading) {
 			if (socket.connected) fetchLobby();
 			socket.on('connect', fetchLobby);
 			socket.on('error_fetching_lobby_details', setLobbyError);
@@ -204,7 +204,7 @@ export default function LobbyPage() {
 				const isMe = (player) => player.userToken === userToken;
 				// Opened from a shared link, or the seat was lost while offline
 				if (![...lobby.members, ...lobby.spectators].some(isMe)) {
-					socket.emit('join_lobby', { lobbyId, playerName: 'Anonymous', userToken });
+					socket.emit('join_lobby', { lobbyId, playerName: currentUser?.username || 'Anonymous', userToken });
 				} else if (lobby.inGame) {
 					openGame();
 				}
@@ -246,7 +246,7 @@ export default function LobbyPage() {
 			socket.off('update_lobby');
 			socket.off('lobby_joined');
 		};
-	}, [lobbyId, userToken, setTakenAvatars, socket]);
+	}, [lobbyId, userToken, setTakenAvatars, socket, loading]);
 
 	useEffect(() => {
 		if (lobbyId && socket) {
