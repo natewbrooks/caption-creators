@@ -59,7 +59,7 @@ async function verifyPassword(password, stored) {
 // Only a hash is stored, so a leaked table holds no usable sessions
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
-const readToken = (cookieHeader) => /(?:^|;\s*)session=([0-9a-f]{64})(?:;|$)/.exec(cookieHeader)?.[1];
+const readToken = (cookieHeader) => /(?:^|;\s*)login=([0-9a-f]{64})(?:;|$)/.exec(cookieHeader)?.[1];
 
 /** Returns the id of the new user, or null when the username is taken. */
 async function createUser(username, password) {
@@ -96,8 +96,10 @@ async function createSession(userId) {
 }
 
 function sessionCookie(token, maxAge) {
-	const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-	return `session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+	// Partitioned keeps a separate login per embedding site, so others cannot use this one
+	const site =
+		process.env.NODE_ENV === 'production' ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Strict';
+	return `login=${token}; Path=/; HttpOnly; Max-Age=${maxAge}; ${site}`;
 }
 
 /** Returns the logged-in user for a `Cookie` header, or null. Guests never touch the database. */
