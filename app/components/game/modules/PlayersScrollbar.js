@@ -1,6 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
-import { FaUserCircle, FaCheck, FaEye } from 'react-icons/fa';
+import { FaUserCircle, FaCheck } from 'react-icons/fa';
 import { useState, useEffect, useRef } from 'react';
 import { TiArrowSortedDown } from 'react-icons/ti';
 import { useSocket } from '@/app/contexts/SocketContext';
@@ -17,7 +17,6 @@ export default function PlayersScrollbar({
 	setCurrentUserDisplayed,
 	usersFinished,
 	phaseData,
-	seenVideos,
 	vote,
 }) {
 	const scrollContainerRef = useRef(null); // Used in the PlayersScrollbar at the bottom
@@ -48,7 +47,7 @@ export default function PlayersScrollbar({
 	}, [currentUserDisplayed, players]);
 
 	useEffect(() => {
-		if ((currentPhase === 'preview' || currentPhase === 'vote') && currentUserDisplayed) {
+		if (currentPhase === 'vote' && currentUserDisplayed) {
 			setAnimateArrow(true);
 			scrollToActiveUser();
 		}
@@ -130,37 +129,10 @@ export default function PlayersScrollbar({
 		setTouchMoveX(0);
 	};
 
-	const shouldShowCheckmark = (playerUserToken) => {
-		// Check if the player has finished
-		const playerHasFinished = usersFinished.includes(playerUserToken);
-		// Check if the client has finished
-		const clientHasFinished = usersFinished.includes(userToken);
-
-		// Conditions for showing the checkmark
-		if (playerHasFinished && currentPhase !== 'preview') {
-			return true;
-		}
-		if (playerHasFinished && currentPhase === 'preview' && clientHasFinished) {
-			return true;
-		}
-		return false;
-	};
-
-	const shouldShowEye = (playerUserToken) => {
-		const videoAssignment = roundData.videoAssignments?.find(
-			(assignment) => assignment.userToken === playerUserToken
-		);
-		const clientHasFinished = usersFinished.includes(userToken);
-
-		return (
-			currentPhase === 'preview' && seenVideos.has(videoAssignment?.video) && !clientHasFinished
-		);
-	};
-
 	return (
 		<div className={`relative flex flex-col justify-center items-center h-fit w-full mt-1 z-20`}>
 			{/* Arrow pointing to the active element */}
-			{(currentPhase === 'vote' || currentPhase === 'preview') && (
+			{currentPhase === 'vote' && (
 				<div
 					className={`absolute -top-2 z-20 ${
 						animateArrow ? 'transition-all duration-[400ms] ease-in-out transform' : ''
@@ -185,14 +157,8 @@ export default function PlayersScrollbar({
 				{players.map((player, index) => {
 					const isMe = player.userToken === userToken;
 					const isHost = hostUserToken === player.userToken;
-					const hasFinished = usersFinished.find((userToken) => userToken === player.userToken);
+					const hasFinished = usersFinished.includes(player.userToken);
 					const votesFor = vote.get(player.userToken);
-
-					const videoAssignment = roundData.videoAssignments?.find(
-						(assignment) => assignment.userToken === player.userToken
-					);
-					const hasClientSeenPlayersVideo =
-						seenVideos.has(videoAssignment?.video) && currentPhase === 'preview';
 
 					return (
 						<div
@@ -204,7 +170,7 @@ export default function PlayersScrollbar({
 									: ''
 							}  transition-colors duration-300 ease-in-out transform inline-flex flex-none flex-col justify-center items-center pt-2 px-6 md:px-8`}
 							onClick={() => {
-								if (currentPhase === 'vote' || currentPhase === 'preview') {
+								if (currentPhase === 'vote') {
 									setCurrentUserDisplayed(player.userToken);
 									updateIndicatorPosition();
 								}
@@ -215,37 +181,22 @@ export default function PlayersScrollbar({
 										<Image
 											src={player.avatar}
 											className={`outline outline-2 rounded-full transition-all ease-in-out delay-100 duration-500 ${
-												['vote', 'preview'].includes(currentPhase) ? 'cursor-pointer' : `cursor-default`
+												currentPhase === 'vote' ? 'cursor-pointer' : `cursor-default`
 											}  ${
 												currentUserDisplayed === player.userToken &&
-												(currentPhase === 'vote' || currentPhase === 'preview')
+												currentPhase === 'vote'
 													? 'outline-yellow-300'
 													: ``
 											} ${
-												shouldShowCheckmark(player.userToken)
+												hasFinished
 													? 'opacity-40 outline-green-300 border-green-300'
-													: hasClientSeenPlayersVideo
-													? 'opacity-40'
 													: 'opacity-100'
 											}`}
 											alt={`Selected Avatar ${index + 1}`}
 											width={48}
 											height={48}
 										/>
-										{shouldShowEye(player.userToken) && (
-											<div
-												className={`absolute top-[0.65rem] right-[.65rem] bg-dark outline-2 outline  p-1 rounded-full`}>
-												<FaEye
-													size={18}
-													className={`${
-														index % 2 === 0
-															? 'text-white outline-dark'
-															: 'text-white outline-darkAccent'
-													}`}
-												/>
-											</div>
-										)}
-										{shouldShowCheckmark(player.userToken) && (
+										{hasFinished && (
 											<FaCheck
 												size={18}
 												className={`absolute top-4 right-4 text-green-300`}
@@ -262,31 +213,16 @@ export default function PlayersScrollbar({
 													: 'text-dark border-dark'
 											}  ${
 												currentUserDisplayed === player.userToken &&
-												(currentPhase === 'vote' || currentPhase === 'preview')
+												currentPhase === 'vote'
 													? 'border-yellow-300'
 													: ' '
 											} ${
-												shouldShowCheckmark(player.userToken)
+												hasFinished
 													? 'opacity-40 outline-green-300 border-green-300'
 													: 'opacity-100'
-											}  ${
-												hasClientSeenPlayersVideo && 'opacity-40'
-											}   border-2 rounded-full transition-all ease-in-out delay-100 duration-500`}
+											} border-2 rounded-full transition-all ease-in-out delay-100 duration-500`}
 										/>
-										{shouldShowEye(player.userToken) && (
-											<div
-												className={`absolute top-3 right-3 bg-dark outline-2 outline  p-1 rounded-full`}>
-												<FaEye
-													size={18}
-													className={`${
-														index % 2 === 0
-															? 'text-white outline-dark'
-															: 'text-white outline-darkAccent'
-													}`}
-												/>
-											</div>
-										)}
-										{shouldShowCheckmark(player.userToken) && (
+										{hasFinished && (
 											<FaCheck
 												size={18}
 												className={`absolute top-4 right-4 text-green-300`}

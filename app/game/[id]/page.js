@@ -14,7 +14,6 @@ import TransitionComponent from '@/app/components/game/transition/TransitionComp
 import IntroComponent from '@/app/components/game/transition/IntroComponent';
 import OutroComponent from '@/app/components/game/transition/OutroComponent';
 import GameResultsComponent from '@/app/components/game/transition/GameResultsComponent';
-import PreviewComponent from '@/app/components/game/content/PreviewComponent';
 import ActionAlertModal from '@/app/components/game/modules/ActionAlertModal';
 import ShareButton from '@/app/components/game/modules/ShareButton';
 
@@ -75,7 +74,6 @@ export default function GamePage() {
 	const [timeLeftAtSubmit, setTimeLeftAtSubmit] = useState(0);
 	const [currentUserDisplayed, setCurrentUserDisplayed] = useState(null); // The userToken of the player the client is currently looking at in the voting component
 	const [currentVideoDisplayed, setCurrentVideoDisplayed] = useState(null); // The videoURL of the current user's video
-	const [seenVideos, setSeenVideos] = useState(new Set()); // Keeps track of the UNIQUE video URLS that have been seen by the client in preview phase
 	const [vote, setVote] = useState(new Map()); // Keeps track of the client's vote hashmap
 
 	useEffect(() => {
@@ -142,7 +140,6 @@ export default function GamePage() {
 					setRoundIndex(data.roundIndex);
 					setRoundMultiplier(data.multiplier);
 					setVote(new Map());
-					setSeenVideos(new Set());
 					break;
 				case 'phase_countdown':
 					console.log(data.key + ', ' + data.time);
@@ -210,13 +207,7 @@ export default function GamePage() {
 	useEffect(() => {
 		// Triggered on phase update
 		const assignments = roundData?.videoAssignments ?? [];
-		const othersVideo = assignments.find((v) => v.userToken !== userToken && v.video);
-		if (currentPhase === 'preview') {
-			// Players already know their own video
-			const ownVideo = assignments.find((v) => v.userToken === userToken)?.video;
-			setSeenVideos(new Set(ownVideo ? [ownVideo] : []));
-			setCurrentUserDisplayed(othersVideo?.userToken ?? userToken);
-		} else if (currentPhase === 'vote') {
+		if (currentPhase === 'vote') {
 			setCurrentUserDisplayed(assignments[0]?.userToken ?? userToken);
 		} else {
 			// Otherwise, set to the client's own userToken. Spectators follow the first player.
@@ -415,21 +406,6 @@ export default function GamePage() {
 								/>
 							)}
 
-							{currentPhase === 'preview' && (
-								<PreviewComponent
-									lobbyId={lobbyId}
-									players={players}
-									roundData={roundData}
-									currentUserDisplayed={currentUserDisplayed}
-									currentVideoDisplayed={currentVideoDisplayed}
-									setCurrentUserDisplayed={setCurrentUserDisplayed}
-									seenVideos={seenVideos}
-									setSeenVideos={setSeenVideos}
-									usersFinished={usersFinished}
-									isSpectator={isSpectator}
-								/>
-							)}
-
 							{currentPhase === 'vote' && (
 								<VotingComponent
 									players={players}
@@ -441,6 +417,7 @@ export default function GamePage() {
 									setGameData={setGameData}
 									lobbyId={lobbyId}
 									currentUserDisplayed={currentUserDisplayed}
+									setCurrentUserDisplayed={setCurrentUserDisplayed}
 									currentVideoDisplayed={currentVideoDisplayed}
 									setCurrentVideoDisplayed={setCurrentVideoDisplayed}
 									gamePhaseTimer={gamePhaseTimer}
@@ -527,7 +504,6 @@ export default function GamePage() {
 						usersFinished={usersFinished || []}
 						phaseData={phaseData}
 						vote={vote}
-						seenVideos={seenVideos}
 					/>
 				</div>
 			</div>

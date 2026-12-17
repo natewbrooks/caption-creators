@@ -32,11 +32,6 @@
 							"key": "caption"
 						},
 						{
-							"name": "Preview Phase",
-							"duration": 60,
-							"key": "preview"
-						},
-						{
 							"name": "Voting Phase Transition",
 							"duration": 1,
 							"key": "transition"
@@ -90,18 +85,13 @@
 							"key": "caption"
 						},
 						{
-							"name": "Preview Phase",
-							"duration": 60,
-							"key": "preview"
-						},
-						{
 							"name": "Voting Phase Transition",
 							"duration": 6,
 							"key": "transition"
 						},
 						{
 							"name": "Voting Phase",
-							"duration": 120,
+							"duration": 60,
 							"key": "vote",
 							"options": {
 								"captionLink": "Caption Phase"
@@ -143,18 +133,13 @@
 							"key": "caption"
 						},
 						{
-							"name": "Preview Phase",
-							"duration": 60,
-							"key": "preview"
-						},
-						{
 							"name": "Voting Phase Transition",
 							"duration": 6,
 							"key": "transition"
 						},
 						{
 							"name": "Voting Phase",
-							"duration": 120,
+							"duration": 60,
 							"key": "vote",
 							"options": {
 								"captionLink": "Caption Phase"
@@ -196,18 +181,13 @@
 							"key": "caption"
 						},
 						{
-							"name": "Preview Phase",
-							"duration": 60,
-							"key": "preview"
-						},
-						{
 							"name": "Voting Phase Transition",
 							"duration": 6,
 							"key": "transition"
 						},
 						{
 							"name": "Voting Phase",
-							"duration": 120,
+							"duration": 60,
 							"key": "vote",
 							"options": {
 								"captionLink": "Caption Phase"
